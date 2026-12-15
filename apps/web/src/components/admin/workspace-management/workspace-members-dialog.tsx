@@ -98,7 +98,7 @@ function WorkspaceMembersDialog({ workspace, open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPopup className="sm:max-w-2xl">
+      <DialogPopup className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>
             {t("settings:adminWorkspaces.members.title", {

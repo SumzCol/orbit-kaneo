@@ -79,7 +79,9 @@ function WorkspaceMemberRow({
             />
           )}
         </div>
-        <div className="shrink-0 sm:w-28">
+        {/* Wide enough for "All projects" in the longer locales, such as
+            Spanish "Todos los proyectos"; the label truncates past that. */}
+        <div className="min-w-0 shrink-0 sm:w-40">
           <MemberAccessButton
             name={name}
             isOwner={isOwner}
