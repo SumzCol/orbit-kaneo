@@ -31,11 +31,17 @@ export function viewLocation(
       },
     };
   }
-  if (route === "backlog") {
+  // Orbit: analytics is a scope like the backlog, so it also remembers the
+  // layout the Tasks link goes back to. A caller already in a scope passes
+  // that layout as `currentView`, since the scope itself is not one.
+  if (route === "backlog" || route === "analytics") {
     return {
-      to: PROJECT_ROUTE_PATHS.backlog,
+      to: PROJECT_ROUTE_PATHS[route],
       params: { workspaceId, projectId },
-      search: currentView === "backlog" ? undefined : { returnTo: currentView },
+      search:
+        currentView === "backlog" || currentView === "analytics"
+          ? undefined
+          : { returnTo: currentView },
     };
   }
   if (route === "board" && layout) {

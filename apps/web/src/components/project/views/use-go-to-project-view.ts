@@ -15,10 +15,16 @@ export function useGoToProjectView({
   workspaceId,
   projectId,
   currentRoute,
+  tasksView,
 }: {
   workspaceId: string;
   projectId: string;
   currentRoute: ProjectRoute;
+  /**
+   * The layout the Tasks scope shows, when it differs from the current view:
+   * in the backlog or Orbit's analytics, the one to come back to.
+   */
+  tasksView?: ProjectView;
 }) {
   const navigate = useNavigate();
   const linkedLayout = useSearch({
@@ -50,15 +56,15 @@ export function useGoToProjectView({
         }
         return;
       }
-      const currentView = resolveProjectView(
-        currentRoute,
-        linkedLayout ?? viewMode,
-      );
+      const inScope =
+        currentRoute === "backlog" || currentRoute === "analytics";
+      const currentView =
+        (inScope && tasksView) ||
+        resolveProjectView(currentRoute, linkedLayout ?? viewMode);
       navigate(
         viewLocation(route, workspaceId, projectId, {
           currentView,
-          layout:
-            currentRoute === "backlog" ? parseBoardLayout(view) : undefined,
+          layout: inScope ? parseBoardLayout(view) : undefined,
         }),
       );
     },
@@ -69,6 +75,7 @@ export function useGoToProjectView({
       projectId,
       setTaskLayout,
       setViewMode,
+      tasksView,
       viewMode,
       workspaceId,
     ],

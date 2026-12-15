@@ -38,7 +38,8 @@ export function ProjectScopeToggle({
       </ProjectScopeLink>
       <ProjectScopeLink
         view="backlog"
-        currentView={currentView}
+        // The layout to come back to, which in a scope is not the scope.
+        currentView={tasksView}
         workspaceId={workspaceId}
         projectId={projectId}
         active={onBacklog}
@@ -48,7 +49,7 @@ export function ProjectScopeToggle({
       </ProjectScopeLink>
       <ProjectScopeLink
         view="analytics"
-        currentView={currentView}
+        currentView={tasksView}
         workspaceId={workspaceId}
         projectId={projectId}
         active={onAnalytics}

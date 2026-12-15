@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, retainSearchParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BreakdownChart } from "@/components/analytics/breakdown-chart";
@@ -6,6 +6,7 @@ import { HeadlineMetrics } from "@/components/analytics/headline-metrics";
 import { StateDistribution } from "@/components/analytics/state-distribution";
 import ProjectLayout from "@/components/common/project-layout";
 import PageTitle from "@/components/page-title";
+import { parseTaskLayout } from "@/components/project/views/project-views";
 import { Card } from "@/components/ui/card";
 import { ErrorDisplay } from "@/components/ui/error-display";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,11 +14,21 @@ import type { BreakdownGroupBy } from "@/fetchers/analytics/get-project-breakdow
 import useGetProjectBreakdown from "@/hooks/queries/analytics/use-get-project-breakdown";
 import useGetProjectSummary from "@/hooks/queries/analytics/use-get-project-summary";
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
+import type { TaskLayout } from "@/store/user-preferences";
+
+type AnalyticsSearchParams = {
+  returnTo?: TaskLayout;
+};
 
 export const Route = createFileRoute(
   "/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/analytics",
 )({
   component: ProjectAnalytics,
+  // The layout the Tasks link returns to, as the backlog route keeps it.
+  validateSearch: (search: Record<string, unknown>): AnalyticsSearchParams => ({
+    returnTo: parseTaskLayout(search.returnTo),
+  }),
+  search: { middlewares: [retainSearchParams(["returnTo"])] },
 });
 
 const GROUPINGS: BreakdownGroupBy[] = [
@@ -29,6 +40,7 @@ const GROUPINGS: BreakdownGroupBy[] = [
 
 function ProjectAnalytics() {
   const { workspaceId, projectId } = Route.useParams();
+  const { returnTo } = Route.useSearch();
   const { t } = useTranslation();
   const [groupBy, setGroupBy] = useState<BreakdownGroupBy>("assignee");
 
@@ -64,6 +76,7 @@ function ProjectAnalytics() {
       projectId={projectId}
       workspaceId={workspaceId}
       activeView="analytics"
+      tasksReturnTo={returnTo}
     >
       <PageTitle title={t("analytics:title")} />
       {/* `h-full` against the layout's `min-h-0` parent: without a height of

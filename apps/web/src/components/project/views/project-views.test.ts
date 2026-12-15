@@ -34,6 +34,12 @@ it("serves a plugin layout from its own route", () => {
     params: { workspaceId: "w", projectId: "p" },
     search: { returnTo: undefined },
   });
+  // Orbit: analytics carries the layout to return to, as the backlog does.
+  expect(viewLocation("analytics", "w", "p", { currentView: "list" })).toEqual({
+    to: "/dashboard/workspace/$workspaceId/project/$projectId/analytics",
+    params: { workspaceId: "w", projectId: "p" },
+    search: { returnTo: "list" },
+  });
 });
 
 it("returns to the last task layout, falling back to board or list", () => {
