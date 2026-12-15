@@ -6,6 +6,7 @@ import { HeadlineMetrics } from "@/components/analytics/headline-metrics";
 import { StateDistribution } from "@/components/analytics/state-distribution";
 import ProjectLayout from "@/components/common/project-layout";
 import PageTitle from "@/components/page-title";
+import { TaskCount } from "@/components/project/toolbar/task-count";
 import { parseTaskLayout } from "@/components/project/views/project-views";
 import { Card } from "@/components/ui/card";
 import { ErrorDisplay } from "@/components/ui/error-display";
@@ -77,6 +78,11 @@ function ProjectAnalytics() {
       workspaceId={workspaceId}
       activeView="analytics"
       tasksReturnTo={returnTo}
+      // Every task in the project, as in the headline below. Left out until
+      // the number is known, so the header never claims there are none.
+      summary={
+        summary && <TaskCount shown={summary.total} total={summary.total} />
+      }
     >
       <PageTitle title={t("analytics:title")} />
       {/* `h-full` against the layout's `min-h-0` parent: without a height of
