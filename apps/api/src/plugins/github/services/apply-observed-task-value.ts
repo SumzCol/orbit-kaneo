@@ -1,5 +1,7 @@
-import type { IntegrationDatabase } from "./integration-task-scope";
+import { scheduleOrphanedAssetCleanup } from "../../../storage/cleanup-assets";
+import type { IntegrationTransaction } from "./integration-task-scope";
 import type { IssueField } from "../utils/deferred-issue-edit";
+import { getProjectWorkspaceId } from "../../../utils/assert-assignable-user";
 import { publishEvent } from "../../../events";
 import { taskTable } from "../../../database/schema";
 import { resolveTargetStatus as resolveGiteaStatus } from "../../gitea/utils/resolve-column";
@@ -99,7 +101,7 @@ export async function applyObservedTaskValue(
 }
 
 export async function writeInboundTaskField(
-  tx: IntegrationDatabase,
+  tx: IntegrationTransaction,
   afterCommit: (effect: () => Promise<void>) => void,
   link: { taskId: string },
   integration: { projectId: string; type: string },
@@ -118,13 +120,16 @@ export async function writeInboundTaskField(
     const status = await resolveStatus(
       integration.projectId,
       value === "closed" ? "issue_closed" : "issue_reopened",
-      value === "closed" ? "done" : "to-do",
+      null,
       tx,
     );
+    if (!status) return;
+    const workspaceId = await getProjectWorkspaceId(integration.projectId, tx);
     const result = await updateTaskStatus(link.taskId, status, tx);
     if (result.applied && result.before.status !== result.after.status)
       afterCommit(() =>
         publishEvent("task.status_changed", {
+          workspaceId,
           taskId: result.after.id,
           projectId: result.after.projectId,
           userId: null,
@@ -136,6 +141,19 @@ export async function writeInboundTaskField(
         }),
       );
   } else {
+    if (field === "description") {
+      const task = await tx.query.taskTable.findFirst({
+        where: linkedTaskScope(link.taskId, integration.projectId),
+        columns: { description: true },
+      });
+      if (!task) return;
+      await scheduleOrphanedAssetCleanup(
+        tx,
+        link.taskId,
+        task.description,
+        value,
+      );
+    }
     await tx
       .update(taskTable)
       .set({ [field]: value })

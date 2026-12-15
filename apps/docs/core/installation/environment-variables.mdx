@@ -70,6 +70,15 @@ Name | Description | Default |
 --- | --- | --- |
 | `KANEO_INTERNAL_API_URL` | API origin used only for server-side requests from the built-in HTTP MCP endpoint. Override it only if the API is not reachable at the default loopback address from its own process. | `http://127.0.0.1:1337` |
 
+### Plugins
+
+Kaneo loads the plugins declared in a config file when it starts. See [Plugins](/core/plugins/index) for setup.
+
+Name | Description | Default |
+--- | --- | --- |
+| `KANEO_CONFIG` | Path to the config file that declares plugins. Accepts `.ts`, `.js`, or `.mjs`. When unset, Kaneo looks for `kaneo.config.ts`, `kaneo.config.js`, or `kaneo.config.mjs` in `/kaneo`, and starts without plugins if there is none. | `/kaneo/kaneo.config.ts` |
+| `DISABLE_PLUGINS` | Set to `true` to start without loading any plugins, even when a config file exists. Workspace plugin settings and plugin data are kept. | `false` |
+
 ### Object Storage
 
 Kaneo uses S3-compatible object storage for private uploads in task descriptions and task comments.
@@ -127,7 +136,7 @@ Name | Description | Default |
 Name | Description | Default |
 --- | --- | --- |
 | `NOTIFICATION_SECRET_ENCRYPTION_KEY` | Required to store personal notification tokens and webhook signing secrets. Generate a random value, keep it stable, and include it in protected configuration backups. Changing or losing it prevents decryption of existing secrets. | Unset |
-| `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS` | Allow outbound notification destinations (ntfy, Gotify, generic webhooks), self-managed Gitea or GitLab instances, and [import sources](/core/migrations) that resolve to private or non-routable addresses. Off by default to prevent SSRF; the `http`/`https` requirement still applies. Only enable on a trusted, isolated deployment. | `false` |
+| `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS` | Allow outbound notification destinations (ntfy, Gotify, generic webhooks), self-managed Gitea or GitLab instances, custom Telegram Bot API servers, and [import sources](/core/migrations) that resolve to private or non-routable addresses. Off by default to prevent SSRF; the `http`/`https` requirement still applies. Also lets GitLab and Telegram use plain `http`. Only enable on a trusted, isolated deployment. | `false` |
 
 ### Imports
 
@@ -150,7 +159,7 @@ Name | Description |
 
 ### GitHub integration
 
-Repository sync and webhooks use a [GitHub App](https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps). These variables do not enable GitHub sign-in; configure [GitHub SSO](#github-sso) separately if you want both.
+Repository sync and webhooks use a [GitHub App](https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps). Also configure [GitHub SSO](#github-sso) so users can link their GitHub account before connecting a repository. The account link is required even if they sign in to Kaneo another way.
 
 Name | Description |
 --- | --- |
@@ -247,7 +256,7 @@ When upgrading, remove `SMTP_IGNORE_TLS=true` and verify delivery with the corre
 ## Key points
 
 - If you enable GitHub SSO, create a GitHub OAuth App in [GitHub Developer Settings](https://github.com/settings/developers) and set `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` (or the legacy `GITHUB_CLIENT_*` variables). See the [GitHub SSO guide](/core/social-providers/github).
-- If you use the GitHub repository integration, configure a GitHub App and set the integration variables in [GitHub integration](#github-integration). See the [GitHub integration configuration](/core/integrations/github/configuration) guide.
+- If you use the GitHub repository integration, configure the [GitHub App variables](#github-integration) for sync and the [GitHub OAuth variables](#github-sso) for account linking. See the [GitHub integration configuration](/core/integrations/github/configuration) guide.
 - If you enable Google SSO, you need to set up the Google app which is used to authenticate users in the [Google Cloud Console](https://console.cloud.google.com/). See the [Google SSO guide](/core/social-providers/google).
 - If you enable Discord SSO, you need to set up the Discord application which is used to authenticate users in the [Discord Developer Portal](https://discord.com/developers/applications). See the [Discord SSO guide](/core/social-providers/discord).
 - If you enable Custom OAuth/OIDC, you need to configure your identity provider with the appropriate redirect URI. See the [Custom OAuth/OIDC guide](/core/social-providers/custom-oauth).

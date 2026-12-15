@@ -16,6 +16,7 @@ import {
 } from "../services/integration-lookup";
 import { extractTaskNumberFromBranchGitea } from "../utils/branch-matcher";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { type GiteaWebhookSender, giteaActor } from "../utils/webhook-actor";
 import { baseUrlFromRepositoryHtmlUrl } from "../utils/webhook-repo";
 
 type PushPayload = {
@@ -33,6 +34,7 @@ type PushPayload = {
     author?: { name: string; username?: string };
     timestamp?: string;
   }>;
+  sender?: GiteaWebhookSender;
   repository: {
     owner: { login?: string; username?: string };
     name: string;
@@ -163,18 +165,19 @@ export async function handleGiteaPush(
         const targetStatus = await resolveTargetStatus(
           integration.projectId,
           "branch_push",
-          config.statusTransitions?.onBranchPush || "in-progress",
+          null,
           database,
         );
 
         const canMove =
           branchLink.created || !(await isTaskInFinalState(task, database));
 
-        if (task.status !== targetStatus && canMove) {
+        if (targetStatus && task.status !== targetStatus && canMove) {
           const statusResult = await updateTaskStatus(
             task.id,
             targetStatus,
             database,
+            giteaActor(payload.sender),
           );
           if (
             statusResult.applied &&
@@ -182,6 +185,7 @@ export async function handleGiteaPush(
           ) {
             afterCommit(() =>
               publishEvent("task.status_changed", {
+                workspaceId: integration.project?.workspaceId,
                 taskId: statusResult.after.id,
                 projectId: statusResult.after.projectId,
                 userId: null,

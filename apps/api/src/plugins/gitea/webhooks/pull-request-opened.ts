@@ -12,6 +12,7 @@ import {
   repoOwnerLogin,
 } from "../services/integration-lookup";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { type GiteaWebhookSender, giteaActor } from "../utils/webhook-actor";
 import { baseUrlFromRepositoryHtmlUrl } from "../utils/webhook-repo";
 
 type PROpenedPayload = {
@@ -29,6 +30,7 @@ type PROpenedPayload = {
     };
     user: { login?: string; username?: string } | null;
   };
+  sender?: GiteaWebhookSender;
   repository: {
     owner: { login?: string; username?: string };
     name: string;
@@ -145,15 +147,16 @@ export async function handleGiteaPullRequestOpened(
       const targetStatus = await resolveTargetStatus(
         integration.projectId,
         "pr_opened",
-        config.statusTransitions?.onPROpen || "in-review",
+        null,
         database,
       );
 
-      if (currentTask.status !== targetStatus) {
+      if (targetStatus && currentTask.status !== targetStatus) {
         const statusResult = await updateTaskStatus(
           task.id,
           targetStatus,
           database,
+          giteaActor(payload.sender),
         );
         if (
           statusResult.applied &&
@@ -161,6 +164,7 @@ export async function handleGiteaPullRequestOpened(
         ) {
           afterCommit(() =>
             publishEvent("task.status_changed", {
+              workspaceId: integration.project?.workspaceId,
               taskId: statusResult.after.id,
               projectId: statusResult.after.projectId,
               userId: null,

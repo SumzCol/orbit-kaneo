@@ -1,4 +1,5 @@
 import { extractAssetIds } from "../../storage/cleanup-assets";
+import { notifyDescriptionMentions } from "../notify-description-mentions";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -8,9 +9,9 @@ import {
   customFieldDefinitionTable,
   customFieldValueTable,
   taskTable,
-  projectTable,
   userTable,
 } from "../../database/schema";
+import createActivities from "../../activity/controllers/create-activities";
 import {
   findNewHiddenPicks,
   isChoiceType,
@@ -160,8 +161,9 @@ async function createTask({
       message: "Create the task in an open column to make it repeat",
     });
 
-  const createdTask = await db.transaction(async (tx) => {
+  const { createdTask, workspaceId } = await db.transaction(async (tx) => {
     const taskNumber = await claimTaskNumber(projectId, tx);
+    const workspaceId = await getProjectWorkspaceId(projectId, tx);
     const nextPosition = await nextTaskPosition(
       tx,
       projectId,
@@ -193,19 +195,12 @@ async function createTask({
         referenced.has(id),
       );
       if (ids.length) {
-        // claimTaskNumber already holds the project row lock in this transaction.
-        const project = await tx.query.projectTable.findFirst({
-          columns: { workspaceId: true },
-          where: eq(projectTable.id, projectId),
-        });
-        if (!project)
-          throw new HTTPException(404, { message: "Project not found" });
         const claimed = await tx
           .update(assetTable)
           .set({
             taskId: task.id,
             surface: "description",
-            workspaceId: project.workspaceId,
+            workspaceId,
           })
           .where(
             and(
@@ -235,7 +230,22 @@ async function createTask({
       );
     }
 
-    return task;
+    if (task && currentUserId) {
+      await createActivities(
+        [
+          {
+            taskId: task.id,
+            type: "created",
+            userId: currentUserId,
+            content: null,
+            eventData: {},
+          },
+        ],
+        tx,
+      );
+    }
+
+    return { createdTask: task, workspaceId };
   });
 
   if (!createdTask) {
@@ -246,11 +256,19 @@ async function createTask({
 
   await publishEvent("task.created", {
     ...createdTask,
+    workspaceId,
     taskId: createdTask.id,
     userId: createdTask.userId ?? "",
     currentUserId: currentUserId,
     type: "created",
     content: null,
+  });
+
+  await notifyDescriptionMentions({
+    task: createdTask,
+    previousDescription: null,
+    description: createdTask.description,
+    mentionerId: currentUserId,
   });
 
   return {

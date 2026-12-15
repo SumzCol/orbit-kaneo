@@ -156,6 +156,13 @@
 				"statusLoadError": "Project statuses couldn’t be loaded."
 			}
 		},
+		"plugins": {
+			"commandFailed": "플러그인 명령이 실패했습니다",
+			"failedToLoad": "이 플러그인을 불러오지 못했습니다",
+			"openTaskFailed": "작업을 열 수 없습니다",
+			"unavailable": "이 플러그인 보기를 사용할 수 없습니다",
+			"layoutPageTitle": "{{name}} / {{view}}"
+		},
 		"editor": {
 			"link": {
 				"label": "링크 URL",
@@ -667,7 +674,7 @@
 			"toastRuleSavedGeneric": "워크스페이스 알림 규칙이 저장되었습니다",
 			"toastRuleRemovedGeneric": "워크스페이스 알림 규칙이 제거되었습니다",
 			"eventPreferencesTitle": "알림 받을 항목",
-			"eventPreferencesDescription": "내가 작성한 댓글, 멘션, 상태 변경은 나에게 알림을 보내지 않습니다.",
+			"eventPreferencesDescription": "직접 수행한 작업 할당, 댓글 작성, 멘션 또는 상태 변경에 대해서는 알림을 받지 않습니다.",
 			"eventTaskAssignments": "할당",
 			"eventComments": "댓글 및 멘션",
 			"eventCommentsHint": "내 작업의 새 댓글과 나를 @멘션한 경우.",
@@ -678,7 +685,7 @@
 			"saveEventPreferences": "알림 유형 저장",
 			"channelNotConnected": "연결되지 않음",
 			"channelOff": "꺼짐",
-			"channelsDescription": "알림은 항상 Kaneo에 표시됩니다. 채널을 연결하면 다른 곳에서도 받을 수 있습니다.",
+			"channelsDescription": "Kaneo 외부에서 알림을 받으려면 채널을 연결하고 아래에서 워크스페이스를 설정하세요.",
 			"channelsTitle": "채널",
 			"configure": "구성",
 			"configureChannel": "{{channel}} 구성",
@@ -719,7 +726,7 @@
 			"stopSending": "전송 중지",
 			"stopSendingDescription": "이 워크스페이스의 알림은 Kaneo에서만 표시됩니다.",
 			"stopSendingTitle": "{{workspaceName}}에서 전송을 중지할까요?",
-			"workspacesDescription": "채널을 사용할 수 있는 워크스페이스와 프로젝트를 선택하세요.",
+			"workspacesDescription": "Kaneo 외부에서 알림을 받으려면 워크스페이스마다 채널을 선택하고 규칙을 저장하세요.",
 			"workspacesTitle": "워크스페이스"
 		},
 		"preferencesPage": {
@@ -744,7 +751,6 @@
 			"selectViewMode": "보기 모드 선택",
 			"board": "보드",
 			"list": "목록",
-			"gantt": "간트",
 			"priorityIcons": "우선순위 아이콘",
 			"priorityIconsDescription": "카드, 행, 메뉴에서 작업 우선순위가 표시되는 방식입니다.",
 			"priorityIconsMarks": "마크",
@@ -946,7 +952,8 @@
 			"connect": "연결",
 			"configure": "구성",
 			"done": "완료",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
 		},
 		"projectVisibility": {
 			"pageTitle": "프로젝트 공개 설정",
@@ -1157,7 +1164,9 @@
 			"validation": {
 				"botTokenInvalid": "유효한 Telegram 봇 토큰을 입력하세요",
 				"chatIdRequired": "채팅 ID는 필수입니다",
-				"threadIdInvalid": "유효한 토픽 ID를 입력하세요"
+				"threadIdInvalid": "유효한 토픽 ID를 입력하세요",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Telegram 연동이 저장되었습니다",
@@ -1172,6 +1181,9 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "BotFather로 봇을 만들고 해당 토큰을 여기에 붙여넣으세요.",
 			"botTokenHintConfigured": "현재 토큰: {{token}}",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "채팅 ID",
 			"chatIdPlaceholder": "-1001234567890 또는 @team_updates",
 			"threadIdLabel": "토픽 ID",
@@ -1231,7 +1243,8 @@
 				"pr_opened": "풀 리퀘스트 열림",
 				"pr_merged": "풀 리퀘스트 병합됨",
 				"issue_opened": "이슈 열림",
-				"issue_closed": "이슈 닫힘"
+				"issue_closed": "이슈 닫힘",
+				"issue_reopened": "이슈 다시 열림"
 			},
 			"connectMore": "<link>연동</link>에서 {{providers}}을(를) 연결하면 함께 자동화할 수 있습니다.",
 			"dontMove": "이동 안 함",
@@ -1447,7 +1460,9 @@
 			"validation": {
 				"nameRequired": "역할 이름은 필수입니다",
 				"nameExists": "같은 이름의 역할이 이미 있습니다",
-				"permissionRequired": "최소 한 개의 권한을 선택해야 합니다"
+				"permissionRequired": "최소 한 개의 권한을 선택해야 합니다",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "역할이 생성되었습니다",
@@ -1863,7 +1878,8 @@
 			"revokeConfirm": "피드 폐기",
 			"revokeConfirmDescription": "이 링크를 사용하는 캘린더 앱은 더 이상 업데이트를 받지 않습니다. 이 작업은 되돌릴 수 없습니다.",
 			"revokeConfirmTitle": "이 피드를 폐기할까요?",
-			"revoking": "폐기 중…"
+			"revoking": "폐기 중…",
+			"projectLabel": "{{name}}(이 프로젝트에서만 사용)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -1963,6 +1979,43 @@
 				"title": "구독해 주셔서 감사합니다",
 				"description": "결제가 접수되었습니다. 확인되는 대로 아래 플랜이 업데이트됩니다."
 			}
+		},
+		"workspacePlugins": {
+			"empty": {
+				"description": "플러그인은 인스턴스 관리자가 kaneo.config.ts에서 추가합니다. 플러그인이 설치되면 여기에 표시되며 워크스페이스 관리자가 활성화할 수 있습니다.",
+				"link": "플러그인 자세히 알아보기",
+				"title": "설치된 플러그인이 없습니다"
+			},
+			"enable": "{{name}} 활성화",
+			"form": {
+				"none": "없음",
+				"save": "설정 저장",
+				"secretCancel": "취소",
+				"secretClear": "지우기",
+				"secretConfigured": "구성됨",
+				"secretPlaceholder": "새 값 입력",
+				"secretReplace": "교체",
+				"secretUndo": "실행 취소",
+				"secretWillClear": "저장하면 지워집니다",
+				"selectPlaceholder": "옵션 선택"
+			},
+			"loadError": "플러그인을 불러올 수 없습니다. 페이지를 새로고침한 후 다시 시도하세요.",
+			"pageTitle": "플러그인 설정",
+			"status": {
+				"failed": "불러오기 실패",
+				"loaded": "활성",
+				"loading": "로딩 중"
+			},
+			"subtitle": "이 워크스페이스에서 사용할 설치된 플러그인을 선택하고 구성합니다.",
+			"title": "플러그인",
+			"toast": {
+				"disabled": "{{name}} 비활성화됨",
+				"enabled": "{{name}} 활성화됨",
+				"invalid": "확인이 필요한 설정이 있습니다",
+				"saved": "플러그인 설정이 저장되었습니다",
+				"updateError": "플러그인을 업데이트하지 못했습니다"
+			},
+			"builtIn": "기본 제공"
 		},
 		"syncRules": {
 			"addLabel": "Add label",
@@ -2480,6 +2533,7 @@
 				"roleDeleted": "Role deleted",
 				"roleUpdated": "Role updated",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "플러그인 데이터 삭제됨",
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
@@ -2739,7 +2793,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP 필요",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -2789,6 +2843,43 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
 		}
 	},
 	"navigation": {
@@ -2811,7 +2902,8 @@
 				"navigate": "이동",
 				"open": "열기",
 				"close": "닫기"
-			}
+			},
+			"plugins": "플러그인"
 		},
 		"sidebar": {
 			"projects": "프로젝트",
@@ -3030,7 +3122,8 @@
 			},
 			"due_date_reminder": {
 				"title": "작업 마감 임박",
-				"content": "{{taskTitle}}이(가) {{leadTime}} 후에 마감됩니다"
+				"content": "{{taskTitle}}이(가) {{leadTime}} 후에 마감됩니다",
+				"contentSoon": "{{taskTitle}} 마감일이 다가옵니다"
 			},
 			"task_overdue": {
 				"title": "작업 기한 초과",
@@ -3480,10 +3573,7 @@
 		"backlog": {
 			"pageTitle": "{{name}}님의 백로그",
 			"noTasksToMove": "이동할 계획된 작업이 없습니다",
-			"moveAllConfirm": "계획된 작업 {{count}}개를 모두 할 일로 이동하시겠습니까?",
-			"moveAllSuccess": "작업 {{count}}개를 할 일로 이동했습니다",
 			"plan": "계획",
-			"moveAllTooltip": "계획된 작업 모두 할 일로 이동",
 			"moveAll": "모두 이동",
 			"addTask": "작업 추가",
 			"sections": {
@@ -3495,7 +3585,12 @@
 				"dueThisWeek": "이번 주 마감",
 				"dueNextWeek": "다음 주 마감",
 				"noDueDate": "마감일 없음"
-			}
+			},
+			"moveAllToColumnConfirm": "계획된 작업 {{count}}개를 모두 ‘{{column}}’ 열로 이동하시겠습니까?",
+			"moveAllToColumnSuccess": "작업 {{count}}개를 ‘{{column}}’ 열로 이동했습니다",
+			"moveAllToBoardTooltip": "계획된 작업을 모두 보드로 이동",
+			"noOpenColumn": "작업을 이동하기 전에 다른 열과 상태가 겹치지 않는 열린 열을 보드에 추가하세요.",
+			"moveAllChanged": "백로그 또는 이동 대상이 변경되었습니다. 백로그를 확인한 후 다시 시도하세요."
 		},
 		"sort": {
 			"direction": "방향",
@@ -3533,6 +3628,8 @@
 			"noValuesUsedYet": "No values used yet"
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} / 캘린더",
 			"title": "캘린더",
 			"previousMonth": "이전 달",
@@ -4496,6 +4593,8 @@
 			"signInRejected": "서버에서 로그인을 거부했습니다.",
 			"tooManyRequests": "요청이 너무 많습니다. 잠시 기다려 주세요.",
 			"unreachable": "서버에 연결할 수 없습니다. 연결 상태와 서버 주소를 확인하세요.",
+			"httpsRequired": "안전하게 로그인하려면 HTTPS 주소로 연결하세요.",
+			"unsupportedImage": "지원하지 않는 이미지 형식입니다. 다른 이미지를 선택하세요.",
 			"uploadFailed": "업로드에 실패했습니다({{status}})"
 		},
 		"home": {
@@ -4925,7 +5024,7 @@
 			"selfHosted": "셀프 호스팅",
 			"sendTo": "{{email}}(으)로 보내기",
 			"serverAddress": "서버 주소",
-			"serverAddressHint": "Kaneo에 접속할 때 사용하는 주소입니다. TLS가 없는 서버는 http://를 사용하세요. API가 다른 호스트에서 실행 중이면 API 주소를 입력하세요.",
+			"serverAddressHint": "Kaneo의 HTTPS 주소를 입력하세요. API가 다른 호스트에 있다면 해당 API의 HTTPS 주소를 사용하세요.",
 			"signIn": "로그인",
 			"signUp": {
 				"name": "이름",
@@ -4968,7 +5067,8 @@
 				"synced": "동기화됨",
 				"title": "링크",
 				"titleLabel": "제목",
-				"url": "URL"
+				"url": "URL",
+				"openFailed": "Couldn’t open this link."
 			},
 			"menu": {
 				"delete": "작업 삭제",

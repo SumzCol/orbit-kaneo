@@ -13,6 +13,7 @@ import { getColumnIcon } from "@/lib/column";
 import { EASE_OUT } from "@/lib/motion";
 import type { SubtaskRow } from "@/lib/subtask-tree";
 import type { ProjectWithTasks } from "@/types/project";
+import { columnKey } from "../kanban-board/column-key";
 import TaskRow from "./task-row";
 
 type Column = ProjectWithTasks["columns"][number];
@@ -20,6 +21,8 @@ type ColumnTask = Column["tasks"][number];
 
 type ListColumnSectionProps = {
   column: Column;
+  sectionId: string;
+  disableDragDrop: boolean;
   projectSlug: string;
   isExpanded: boolean;
   showDropIndicator: boolean;
@@ -39,6 +42,8 @@ type ListColumnSectionProps = {
 
 const ListColumnSection = memo(function ListColumnSection({
   column,
+  sectionId,
+  disableDragDrop,
   projectSlug,
   isExpanded,
   showDropIndicator,
@@ -54,7 +59,7 @@ const ListColumnSection = memo(function ListColumnSection({
   const { t } = useTranslation();
   const [animateExpand, setAnimateExpand] = useState(false);
   const { setNodeRef } = useDroppable({
-    id: column.id,
+    id: columnKey(column),
     data: { type: "column", column },
   });
 
@@ -77,7 +82,7 @@ const ListColumnSection = memo(function ListColumnSection({
           type="button"
           onClick={() => {
             setAnimateExpand(true);
-            onToggle(column.id);
+            onToggle(sectionId);
           }}
           aria-expanded={isExpanded}
           className="touch-hitbox relative flex items-center gap-2 text-sm font-medium text-foreground hover:text-foreground transition-colors"
@@ -153,6 +158,7 @@ const ListColumnSection = memo(function ListColumnSection({
                 >
                   <TaskRow
                     task={row.task}
+                    disableDragDrop={disableDragDrop}
                     projectSlug={projectSlug}
                     depth={row.depth}
                     rowId={row.rowId}

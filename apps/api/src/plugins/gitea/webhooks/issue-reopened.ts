@@ -31,6 +31,7 @@ import {
   parseIssueUpdatedAtMs,
 } from "../utils/outbound-echo";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { type GiteaWebhookSender, giteaActor } from "../utils/webhook-actor";
 import { baseUrlFromRepositoryHtmlUrl } from "../utils/webhook-repo";
 
 type IssueReopenedPayload = {
@@ -42,6 +43,7 @@ type IssueReopenedPayload = {
     state: string;
     updated_at?: string;
   };
+  sender?: GiteaWebhookSender;
   repository: {
     owner: { login?: string; username?: string };
     name: string;
@@ -153,31 +155,35 @@ export async function handleGiteaIssueReopened(
               const targetStatus = await resolveTargetStatus(
                 task.projectId,
                 "issue_reopened",
-                "to-do",
+                null,
                 db,
               );
 
-              const statusResult = await updateTaskStatus(
-                task.id,
-                targetStatus,
-                db,
-              );
-              if (
-                statusResult.applied &&
-                statusResult.before.status !== statusResult.after.status
-              ) {
-                afterCommit(() =>
-                  publishEvent("task.status_changed", {
-                    taskId: statusResult.after.id,
-                    projectId: statusResult.after.projectId,
-                    userId: null,
-                    oldStatus: statusResult.before.status,
-                    newStatus: statusResult.after.status,
-                    title: statusResult.after.title,
-                    assigneeId: statusResult.after.userId,
-                    type: "status_changed",
-                  }),
+              if (targetStatus) {
+                const statusResult = await updateTaskStatus(
+                  task.id,
+                  targetStatus,
+                  db,
+                  giteaActor(payload.sender),
                 );
+                if (
+                  statusResult.applied &&
+                  statusResult.before.status !== statusResult.after.status
+                ) {
+                  afterCommit(() =>
+                    publishEvent("task.status_changed", {
+                      workspaceId: integration.project?.workspaceId,
+                      taskId: statusResult.after.id,
+                      projectId: statusResult.after.projectId,
+                      userId: null,
+                      oldStatus: statusResult.before.status,
+                      newStatus: statusResult.after.status,
+                      title: statusResult.after.title,
+                      assigneeId: statusResult.after.userId,
+                      type: "status_changed",
+                    }),
+                  );
+                }
               }
 
               await updateExternalLink(

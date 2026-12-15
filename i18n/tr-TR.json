@@ -156,6 +156,13 @@
 				"statusLoadError": "Project statuses couldn’t be loaded."
 			}
 		},
+		"plugins": {
+			"commandFailed": "Eklenti komutu başarısız oldu",
+			"failedToLoad": "Bu eklenti yüklenemedi",
+			"openTaskFailed": "Talep açılamadı",
+			"unavailable": "Bu eklenti görünümü kullanılamıyor",
+			"layoutPageTitle": "{{name}} / {{view}}"
+		},
 		"editor": {
 			"link": {
 				"label": "Bağlantı URL'si",
@@ -672,7 +679,7 @@
 			"toastRuleSavedGeneric": "Çalışma alanı bildirim kuralı kaydedildi",
 			"toastRuleRemovedGeneric": "Çalışma alanı bildirim kuralı kaldırıldı",
 			"eventPreferencesTitle": "Bana bildirim gönder",
-			"eventPreferencesDescription": "Kendi yorumlarınız, bahsetmeleriniz ve durum değişiklikleriniz size asla bildirim göndermez.",
+			"eventPreferencesDescription": "Kendi yaptığınız atamalar, yorumlar, bahsetmeler veya durum değişiklikleri için bildirim almazsınız.",
 			"eventTaskAssignments": "Atamalar",
 			"eventComments": "Yorumlar ve bahsetmeler",
 			"eventCommentsHint": "Taleplerinizdeki yeni yorumlar ve sizden @bahseden herkes.",
@@ -683,7 +690,7 @@
 			"saveEventPreferences": "Bildirim türlerini kaydet",
 			"channelNotConnected": "Bağlı değil",
 			"channelOff": "Kapalı",
-			"channelsDescription": "Bildirimler her zaman Kaneo'da görünür. Başka bir yerde de almak için bir kanal bağlayın.",
+			"channelsDescription": "Kaneo dışında bildirim almak için bir kanal bağlayın ve aşağıdan çalışma alanlarınızı yapılandırın.",
 			"channelsTitle": "Kanallar",
 			"configure": "Yapılandır",
 			"configureChannel": "{{channel}} yapılandır",
@@ -727,7 +734,7 @@
 			"stopSending": "Göndermeyi durdur",
 			"stopSendingDescription": "Bu çalışma alanındaki bildirimler yalnızca Kaneo'da görünecek.",
 			"stopSendingTitle": "{{workspaceName}} için gönderim durdurulsun mu?",
-			"workspacesDescription": "Kanallarınızı hangi çalışma alanlarının ve projelerin kullanabileceğini seçin.",
+			"workspacesDescription": "Kaneo dışında bildirim almak için her çalışma alanı için kanalları seçip bir kural kaydedin.",
 			"workspacesTitle": "Çalışma alanları"
 		},
 		"preferencesPage": {
@@ -752,7 +759,6 @@
 			"selectViewMode": "Bir görünüm modu seçin",
 			"board": "Pano",
 			"list": "Liste",
-			"gantt": "Gantt",
 			"priorityIcons": "Öncelik simgeleri",
 			"priorityIconsDescription": "Görev önceliğinin kartlarda, satırlarda ve menülerde nasıl göründüğü.",
 			"priorityIconsMarks": "İşaretler",
@@ -954,7 +960,8 @@
 			"connect": "Bağla",
 			"configure": "Yapılandır",
 			"done": "Bitti",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
 		},
 		"projectVisibility": {
 			"pageTitle": "Proje Görünürlüğü",
@@ -1165,7 +1172,9 @@
 			"validation": {
 				"botTokenInvalid": "Geçerli bir Telegram bot belirteci girin",
 				"chatIdRequired": "Sohbet kimliği gereklidir",
-				"threadIdInvalid": "Geçerli bir konu kimliği girin"
+				"threadIdInvalid": "Geçerli bir konu kimliği girin",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Telegram entegrasyonu başarıyla kaydedildi",
@@ -1180,6 +1189,9 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "BotFather ile bir bot oluşturun ve belirtecini buraya yapıştırın.",
 			"botTokenHintConfigured": "Mevcut belirteç: {{token}}",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "Sohbet kimliği",
 			"chatIdPlaceholder": "-1001234567890 veya @takim_guncellemeleri",
 			"threadIdLabel": "Konu kimliği",
@@ -1239,7 +1251,8 @@
 				"pr_opened": "Pull request açıldı",
 				"pr_merged": "Pull request birleştirildi",
 				"issue_opened": "Sorun açıldı",
-				"issue_closed": "Sorun kapatıldı"
+				"issue_closed": "Sorun kapatıldı",
+				"issue_reopened": "Sorun yeniden açıldı"
 			},
 			"connectMore": "<link>Entegrasyonlar</link> bölümünden {{providers}} bağlantısı kurarak bunları da otomatikleştirin.",
 			"dontMove": "Taşınmasın",
@@ -1456,7 +1469,9 @@
 			"validation": {
 				"nameRequired": "Rol adı gereklidir",
 				"nameExists": "Bu ada sahip bir rol zaten var",
-				"permissionRequired": "En az bir izin seçilmelidir"
+				"permissionRequired": "En az bir izin seçilmelidir",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Rol oluşturuldu",
@@ -1873,7 +1888,8 @@
 			"revokeConfirm": "Beslemeyi iptal et",
 			"revokeConfirmDescription": "Bu bağlantıyı kullanan takvim uygulamaları artık güncelleme almaz. Bu işlem geri alınamaz.",
 			"revokeConfirmTitle": "Bu besleme iptal edilsin mi?",
-			"revoking": "İptal ediliyor…"
+			"revoking": "İptal ediliyor…",
+			"projectLabel": "{{name}} (yalnızca bu projede)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -1976,6 +1992,43 @@
 				"title": "Abone olduğunuz için teşekkürler",
 				"description": "Ödeme alındı. Aşağıdaki plan onaylandığında güncellenecek."
 			}
+		},
+		"workspacePlugins": {
+			"empty": {
+				"description": "Eklentiler, örnek yöneticisi tarafından kaneo.config.ts dosyasına eklenir. Yüklenen eklentiler burada görünür ve çalışma alanı yöneticileri bunları etkinleştirebilir.",
+				"link": "Eklentiler hakkında bilgi edinin",
+				"title": "Yüklü eklenti yok"
+			},
+			"enable": "{{name}} eklentisini etkinleştir",
+			"form": {
+				"none": "Hiçbiri",
+				"save": "Ayarları kaydet",
+				"secretCancel": "İptal",
+				"secretClear": "Temizle",
+				"secretConfigured": "Yapılandırıldı",
+				"secretPlaceholder": "Yeni bir değer girin",
+				"secretReplace": "Değiştir",
+				"secretUndo": "Geri al",
+				"secretWillClear": "Kaydettiğinizde temizlenecek",
+				"selectPlaceholder": "Bir seçenek seçin"
+			},
+			"loadError": "Eklentiler yüklenemedi. Tekrar denemek için sayfayı yenileyin.",
+			"pageTitle": "Eklenti Ayarları",
+			"status": {
+				"failed": "Yüklenemedi",
+				"loaded": "Etkin",
+				"loading": "Yükleniyor"
+			},
+			"subtitle": "Bu çalışma alanının hangi yüklü eklentileri kullanacağını seçin ve yapılandırın.",
+			"title": "Eklentiler",
+			"toast": {
+				"disabled": "{{name}} devre dışı bırakıldı",
+				"enabled": "{{name}} etkinleştirildi",
+				"invalid": "Bazı ayarların kontrol edilmesi gerekiyor",
+				"saved": "Eklenti ayarları kaydedildi",
+				"updateError": "Eklenti güncellenemedi"
+			},
+			"builtIn": "Yerleşik"
 		},
 		"syncRules": {
 			"addLabel": "Add label",
@@ -2522,6 +2575,7 @@
 				"roleDeleted": "Role deleted",
 				"roleUpdated": "Role updated",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "Eklenti verileri silindi",
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
@@ -2787,7 +2841,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP gerekli",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -2838,6 +2892,43 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
 		}
 	},
 	"navigation": {
@@ -2860,7 +2951,8 @@
 				"navigate": "Gezin",
 				"open": "Aç",
 				"close": "Kapat"
-			}
+			},
+			"plugins": "Eklentiler"
 		},
 		"sidebar": {
 			"projects": "Projeler",
@@ -3081,7 +3173,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Talebin bitiş tarihi yaklaşıyor",
-				"content": "{{taskTitle}} talebinin bitiş tarihine {{leadTime}} kaldı"
+				"content": "{{taskTitle}} talebinin bitiş tarihine {{leadTime}} kaldı",
+				"contentSoon": "{{taskTitle}} görevinin son tarihi yaklaşıyor"
 			},
 			"task_overdue": {
 				"title": "Talep gecikti",
@@ -3538,10 +3631,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} backlog",
 			"noTasksToMove": "Taşınacak planlanmış talep yok",
-			"moveAllConfirm": "Tüm {{count}} planlanmış talep Yapılacak'a taşınsın mı?",
-			"moveAllSuccess": "{{count}} talep Yapılacak'a taşındı",
 			"plan": "Planla",
-			"moveAllTooltip": "Tüm Planlanmış Talepleri Yapılacak'a Taşı",
 			"moveAll": "Tümünü Taşı",
 			"addTask": "Talep ekle",
 			"sections": {
@@ -3553,7 +3643,12 @@
 				"dueThisWeek": "Bu hafta bitiyor",
 				"dueNextWeek": "Önümüzdeki hafta bitiyor",
 				"noDueDate": "Bitiş tarihi yok"
-			}
+			},
+			"moveAllToColumnConfirm": "Planlanmış {{count}} talebin tümü “{{column}}” sütununa taşınsın mı?",
+			"moveAllToColumnSuccess": "{{count}} talep “{{column}}” sütununa taşındı",
+			"moveAllToBoardTooltip": "Planlanmış tüm talepleri panoya taşı",
+			"noOpenColumn": "Talepleri taşımadan önce panoya durumu diğer sütunlardan farklı olan açık bir sütun ekleyin.",
+			"moveAllChanged": "Backlog veya hedef sütun değişti. Backlog listesini gözden geçirip tekrar deneyin."
 		},
 		"sort": {
 			"direction": "Yön",
@@ -3729,6 +3824,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"dayTasksAriaLabel": "{{date}} için tüm talepleri göster",
 			"moreTasks": "+{{count}} daha",
 			"nextMonth": "Sonraki ay",
@@ -4576,6 +4673,8 @@
 			"signInRejected": "Giriş sunucu tarafından kabul edilmedi.",
 			"tooManyRequests": "Çok fazla istek. Lütfen biraz bekleyin.",
 			"unreachable": "Sunucuya ulaşılamıyor. Bağlantınızı ve sunucu adresini kontrol edin.",
+			"httpsRequired": "Güvenli oturum açmak için bir HTTPS adresiyle bağlanın.",
+			"unsupportedImage": "Bu görsel biçimi desteklenmiyor. Başka bir görsel seçin.",
 			"uploadFailed": "Yükleme başarısız ({{status}})"
 		},
 		"home": {
@@ -5009,7 +5108,7 @@
 			"selfHosted": "Kendi sunucunuzda",
 			"sendTo": "{{email}} adresine gönder",
 			"serverAddress": "Sunucu adresi",
-			"serverAddressHint": "Kaneo'yu açtığınız adres. TLS olmayan sunucular için http:// kullanın. API başka bir sunucuda çalışıyorsa API adresini girin.",
+			"serverAddressHint": "Kaneo’nun HTTPS adresini girin. API başka bir sunucudaysa API’nin HTTPS adresini kullanın.",
 			"signIn": "Giriş yap",
 			"signUp": {
 				"name": "Ad Soyad",
@@ -5052,7 +5151,8 @@
 				"synced": "Eşitlendi",
 				"title": "Bağlantılar",
 				"titleLabel": "Başlık",
-				"url": "URL"
+				"url": "URL",
+				"openFailed": "Couldn’t open this link."
 			},
 			"menu": {
 				"delete": "Talebi sil",

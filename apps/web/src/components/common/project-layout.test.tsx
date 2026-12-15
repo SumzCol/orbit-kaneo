@@ -1,7 +1,16 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import type {
+  BoardLayout,
+  ProjectRoute,
+} from "@/components/project/views/project-views";
 import { HttpError } from "@/lib/http-error";
+import type { ProjectPluginView } from "@/lib/plugins/runtime/use-project-plugin-views";
+import {
+  type TaskLayout,
+  useUserPreferencesStore,
+} from "@/store/user-preferences";
 import ProjectLayout from "./project-layout";
 
 const project = vi.hoisted(() => ({
@@ -11,16 +20,48 @@ const project = vi.hoisted(() => ({
   },
 }));
 
+const router = vi.hoisted(() => ({
+  navigate:
+    vi.fn<
+      (location: {
+        to: string;
+        search?: { returnTo?: TaskLayout; layout?: BoardLayout };
+      }) => void
+    >(),
+}));
+
 vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => router.navigate,
   useLocation: () => ({ pathname: "/board" }),
+  useSearch: () => undefined,
   useRouter: () => ({
-    buildLocation: ({ to }: { to: string }) => ({ href: to }),
+    buildLocation: ({
+      to,
+      search,
+    }: {
+      to: string;
+      search?: Record<string, string>;
+    }) => ({
+      href: search ? `${to}?${new URLSearchParams(search)}` : to,
+    }),
   }),
   Link: ({ children, to }: { children: ReactNode; to: string }) => (
     <a href={to}>{children}</a>
   ),
 }));
+const plugin = vi.hoisted(() => ({
+  views: [] as ProjectPluginView[],
+}));
+
+vi.mock(
+  "@/lib/plugins/runtime/use-project-plugin-views",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@/lib/plugins/runtime/use-project-plugin-views")
+    >()),
+    useProjectPluginViews: () => plugin.views,
+  }),
+);
 vi.mock("@/components/project/views/use-project-view-shortcuts", () => ({
   useProjectViewShortcuts: () => undefined,
 }));
@@ -56,7 +97,26 @@ vi.mock("@/components/shared/modals/create-project-modal", () => ({
 }));
 vi.mock("@/components/page-title", () => ({ default: () => null }));
 
-afterEach(cleanup);
+const PLUGIN_PATH =
+  "/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId";
+const BOARD_PATH = "/dashboard/workspace/$workspaceId/project/$projectId/board";
+const BACKLOG_PATH =
+  "/dashboard/workspace/$workspaceId/project/$projectId/backlog";
+
+const timeline: ProjectPluginView = {
+  pluginId: "gantt",
+  viewId: "timeline",
+  title: "Timeline",
+  icon: undefined,
+  shortcut: "g",
+};
+
+afterEach(() => {
+  cleanup();
+  plugin.views = [];
+  router.navigate.mockReset();
+  useUserPreferencesStore.setState({ taskLayout: "board", viewMode: "board" });
+});
 
 function renderLayout() {
   render(
@@ -122,8 +182,108 @@ describe("ProjectLayout access states", () => {
     ).toBe("page");
     const backlog = screen.getByRole("link", { name: "tasks:view.backlog" });
     expect(backlog.getAttribute("aria-current")).toBeNull();
-    expect(backlog.getAttribute("href")).toBe(
-      "/dashboard/workspace/$workspaceId/project/$projectId/backlog",
+    expect(backlog).toHaveAttribute("href", `${BACKLOG_PATH}?returnTo=board`);
+  });
+  it("treats an open plugin layout as a tasks layout", () => {
+    project.current = { data: { name: "Alpha" }, error: null };
+    plugin.views = [timeline];
+    render(
+      <ProjectLayout
+        projectId="project-1"
+        workspaceId="workspace-1"
+        activeView="plugin:gantt:timeline"
+      >
+        <p>Timeline content</p>
+      </ProjectLayout>,
     );
+
+    const tasks = screen.getByRole("link", { name: "tasks:title" });
+    expect(tasks.getAttribute("aria-current")).toBe("page");
+    expect(tasks.getAttribute("href")).toBe(PLUGIN_PATH);
+  });
+
+  it.each([
+    {
+      start: "board",
+      saved: "plugin:gantt:timeline",
+      expected: BOARD_PATH,
+      layout: "board",
+    },
+    {
+      start: "plugin:gantt:timeline",
+      saved: "board",
+      expected: PLUGIN_PATH,
+      layout: undefined,
+    },
+  ] as const)(
+    "returns to $start through Backlog with $saved saved",
+    ({ start, saved, expected, layout }) => {
+      project.current = { data: { name: "Alpha" }, error: null };
+      plugin.views = [timeline];
+      useUserPreferencesStore.setState({ taskLayout: saved });
+      const projectView = (
+        activeView: ProjectRoute,
+        tasksReturnTo?: TaskLayout,
+      ) => (
+        <ProjectLayout
+          projectId="project-1"
+          workspaceId="workspace-1"
+          activeView={activeView}
+          tasksReturnTo={tasksReturnTo}
+        >
+          <p>Project content</p>
+        </ProjectLayout>
+      );
+      const { rerender } = render(projectView(start));
+
+      const backlogLink = screen.getByRole("link", {
+        name: "tasks:view.backlog",
+      });
+      expect(backlogLink).toHaveAttribute(
+        "href",
+        `${BACKLOG_PATH}?${new URLSearchParams({ returnTo: start })}`,
+      );
+      fireEvent.click(backlogLink);
+      const backlog = router.navigate.mock.lastCall?.[0];
+      expect(backlog?.to).toBe(BACKLOG_PATH);
+      rerender(projectView("backlog", backlog?.search?.returnTo));
+
+      const tasks = screen.getByRole("link", { name: "tasks:title" });
+      expect(tasks).toHaveAttribute(
+        "href",
+        layout ? `${expected}?layout=${layout}` : expected,
+      );
+      fireEvent.click(tasks);
+      expect(router.navigate.mock.lastCall?.[0].to).toBe(expected);
+      expect(router.navigate.mock.lastCall?.[0].search?.layout).toBe(layout);
+    },
+  );
+
+  it("sends the tasks tab to a remembered plugin layout while it is available", () => {
+    project.current = { data: { name: "Alpha" }, error: null };
+    useUserPreferencesStore.setState({ taskLayout: "plugin:gantt:timeline" });
+    const renderBacklog = () =>
+      render(
+        <ProjectLayout
+          projectId="project-1"
+          workspaceId="workspace-1"
+          activeView="backlog"
+        >
+          <p>Backlog content</p>
+        </ProjectLayout>,
+      );
+
+    plugin.views = [timeline];
+    renderBacklog();
+    expect(
+      screen.getByRole("link", { name: "tasks:title" }).getAttribute("href"),
+    ).toBe(PLUGIN_PATH);
+
+    cleanup();
+    plugin.views = [];
+    renderBacklog();
+    expect(
+      screen.getByRole("link", { name: "tasks:title" }).getAttribute("href"),
+    ).toBe(`${BOARD_PATH}?layout=board`);
   });
 });

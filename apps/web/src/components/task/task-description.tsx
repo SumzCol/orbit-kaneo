@@ -1,3 +1,4 @@
+import { useSlashMenuFlip } from "@/components/editor/use-slash-menu-flip";
 import { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";
 import {
   richTextCommands,
@@ -10,6 +11,7 @@ import { TableToolbar } from "@/components/editor/table-toolbar";
 import { createEditorExtensions } from "@/components/editor/extensions";
 import { insertUploadedAsset as insertEditorAsset } from "@/components/editor/insert-uploaded-asset";
 import { useEditorHighlighter } from "@/components/editor/use-editor-highlighter";
+import { useMentionExtensions } from "@/components/editor/use-mention-extensions";
 import type { Editor } from "@tiptap/core";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -63,14 +65,9 @@ import useGetTask from "@/hooks/queries/task/use-get-task";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
 import { descriptionSaveQueue } from "@/lib/description-save-queue";
-import {
-  extractIssueKeyFromUrl,
-  extractTaskIdFromUrl,
-  isYouTubeUrl,
-  normalizeUrl,
-} from "@/lib/editor-url-utils";
+import { isYouTubeUrl, normalizeUrl } from "@/lib/editor-url-utils";
 import { isInCodeBlockLanguagePicker } from "@/lib/is-in-codeblock-language-picker";
-import { pasteMarkdown } from "@/lib/paste-markdown";
+import { pasteEditorContent } from "@/components/editor/paste-editor-content";
 import { toast } from "@/lib/toast";
 import { uploadTaskImage } from "@/lib/upload-task-image";
 import { ResizableImage } from "./extensions/resizable-image";
@@ -92,8 +89,6 @@ type SlashMenuState = {
   from: number;
   to: number;
   query: string;
-  top: number;
-  left: number;
   selectedIndex: number;
 };
 
@@ -191,6 +186,11 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
     descriptionSaveQueue.isPaused(ownerId),
   );
   const canEdit = canUpdateTasks() && !savesPaused;
+  const mentionExtensions = useMentionExtensions(
+    task?.projectId,
+    canEdit && !!task?.workspaceId,
+    task?.workspaceId,
+  );
   const canEditRef = useRef(canEdit);
   canEditRef.current = canEdit;
 
@@ -470,71 +470,32 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
         highlighter: () => shikiHighlighterRef.current,
         resolveLanguage: toShikiLanguage,
         image: ResizableImage,
+        extra: mentionExtensions,
       }),
       editorProps: {
         attributes: {
           class: "kaneo-tiptap-prose",
         },
         handlePaste: (view, event) => {
-          const pastedFiles = Array.from(event.clipboardData?.files || []);
-          const pastedFile = pastedFiles[0];
-
-          if (pastedFile) {
-            event.preventDefault();
-            void handleAssetFileUpload(pastedFile, editor);
-            return true;
-          }
-
-          const plainText = event.clipboardData?.getData("text/plain") || "";
-          if (pasteMarkdown(view, event)) return true;
-
-          const pastedText = plainText.trim();
-          if (!pastedText || /\s/.test(pastedText)) return false;
-
-          const url = normalizeUrl(pastedText);
-          if (!url) return false;
-
-          const issueKey = extractIssueKeyFromUrl(url);
-          const taskIdFromUrl = extractTaskIdFromUrl(url);
-          if (issueKey || taskIdFromUrl) {
-            event.preventDefault();
-            view.dispatch(
-              view.state.tr.replaceSelectionWith(
-                view.state.schema.nodes.kaneoIssueLink.create({
-                  url,
-                  issueKey: issueKey || "",
-                  taskId: taskIdFromUrl || "",
-                }),
-              ),
-            );
-            return true;
-          }
-
-          if (!isYouTubeUrl(url)) return false;
-
-          event.preventDefault();
-          const { from } = view.state.selection;
-          const linkMark = view.state.schema.marks.link?.create({ href: url });
-          const linkText = view.state.schema.text(
-            url,
-            linkMark ? [linkMark] : [],
+          return pasteEditorContent(
+            view,
+            event,
+            (file) => void handleAssetFileUpload(file, editor),
+            (url, from) => {
+              const coords = getOverlayPosition(
+                view,
+                view.state.selection.from,
+              );
+              setEmbedComposer({
+                mode: "choice",
+                url,
+                top: coords.top,
+                left: coords.left,
+                linkRange: { from, to: from + url.length },
+              });
+              setEmbedComposerError("");
+            },
           );
-          view.dispatch(
-            view.state.tr
-              .replaceSelectionWith(linkText, false)
-              .scrollIntoView(),
-          );
-          const coords = getOverlayPosition(view, view.state.selection.from);
-
-          setEmbedComposer({
-            mode: "choice",
-            url,
-            top: coords.top,
-            left: coords.left,
-            linkRange: { from, to: from + url.length },
-          });
-          setEmbedComposerError("");
-          return true;
         },
         handleDrop: (_view, event) => {
           const droppedFiles = Array.from(event.dataTransfer?.files || []);
@@ -643,7 +604,7 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
   // the editor refuses content mutations.
   useLayoutEffect(() => {
     if (!editor) return;
-    editor.setEditable(canEdit);
+    editor.setEditable(canEdit, false);
   }, [editor, canEdit]);
 
   useEffect(() => {
@@ -730,6 +691,8 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
     );
   }, [slashCommands, slashMenu?.query]);
 
+  const slashMenuElRef = useSlashMenuFlip(editor, canEdit ? slashMenu : null);
+
   const filteredSlashCommandsRef = useRef<SlashCommand[]>(
     filteredSlashCommands,
   );
@@ -773,54 +736,48 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
     [editor],
   );
 
-  const syncSlashMenu = useCallback(
-    (activeEditor: Editor) => {
-      const { state, view } = activeEditor;
-      if (!state.selection.empty) {
-        setSlashMenu(null);
-        return;
-      }
+  const syncSlashMenu = useCallback((activeEditor: Editor) => {
+    const { state } = activeEditor;
+    if (!state.selection.empty) {
+      setSlashMenu(null);
+      return;
+    }
 
-      const { $from } = state.selection;
-      if ($from.parent.type.name === "codeBlock") {
-        setSlashMenu(null);
-        return;
-      }
+    const { $from } = state.selection;
+    if ($from.parent.type.name === "codeBlock") {
+      setSlashMenu(null);
+      return;
+    }
 
-      const textBeforeCursor = state.doc.textBetween(
-        $from.start(),
-        $from.pos,
-        "\n",
-        "\0",
-      );
-      const match = /(?:^|\s)\/([^\s/]*)$/.exec(textBeforeCursor);
-      if (!match) {
-        setSlashMenu(null);
-        return;
-      }
+    const textBeforeCursor = state.doc.textBetween(
+      $from.start(),
+      $from.pos,
+      "\n",
+      "\0",
+    );
+    const match = /(?:^|\s)\/([^\s/]*)$/.exec(textBeforeCursor);
+    if (!match) {
+      setSlashMenu(null);
+      return;
+    }
 
-      const query = match[1] || "";
-      const from = $from.pos - query.length - 1;
-      const to = $from.pos;
-      const coords = getOverlayPosition(view, $from.pos);
+    const query = match[1] || "";
+    const from = $from.pos - query.length - 1;
+    const to = $from.pos;
 
-      setSlashMenu((current) => {
-        const isSameQuery =
-          current?.from === from &&
-          current?.to === to &&
-          current?.query === query;
-        return {
-          from,
-          to,
-          query,
-          top: coords.top - 2,
-          left: coords.left,
-          selectedIndex: isSameQuery ? current.selectedIndex : 0,
-        };
-      });
-    },
-    [getOverlayPosition],
-  );
+    setSlashMenu((current) => {
+      const isSameQuery =
+        current?.from === from &&
+        current?.to === to &&
+        current?.query === query;
+      return {
+        from,
+        to,
+        query,
+        selectedIndex: isSameQuery ? current.selectedIndex : 0,
+      };
+    });
+  }, []);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
@@ -1592,10 +1549,10 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
 
       {editor && canEdit && slashMenu && (
         <div
+          ref={slashMenuElRef}
           className="kaneo-tiptap-slash-menu"
           style={{
-            top: slashMenu.top,
-            left: slashMenu.left,
+            overflowY: "auto",
             position: "absolute",
           }}
         >

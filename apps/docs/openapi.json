@@ -154,6 +154,14 @@
             "type": "string",
             "description": "The column slug, same as `slug`."
           },
+          "pageKey": {
+            "type": "string",
+            "description": "Opaque key for matching a public board column across pages. Omitted on private responses."
+          },
+          "columnId": {
+            "type": "string",
+            "description": "Persistent column ID for board updates. Omitted on public boards."
+          },
           "slug": {
             "type": "string"
           },
@@ -300,7 +308,7 @@
               "completed",
               "total"
             ],
-            "description": "Direct subtasks in the workspace; completed means a final column in the child project. Public boards count only children in public projects."
+            "description": "Direct subtasks in the workspace. Completion follows the child's final columns and is preserved on archive. Public boards count only children in public projects."
           },
           "labels": {
             "type": "array",
@@ -1830,7 +1838,7 @@
               "string",
               "null"
             ],
-            "description": "Set when the activity was imported from another tool."
+            "description": "External author of an imported or synced comment. For a status change, the display name includes the provider and the person who moved the task."
           },
           "externalUserAvatar": {
             "type": [
@@ -1843,7 +1851,7 @@
               "string",
               "null"
             ],
-            "description": "The tool it was imported from: planka, trello, jira, plane, linear, kaneo, or a connected forge such as github."
+            "description": "Source of the activity, such as planka, trello, jira, plane, linear, kaneo, github, gitea, or gitlab."
           },
           "externalUrl": {
             "type": [
@@ -3976,6 +3984,13 @@
           "projectId": {
             "type": "string"
           },
+          "serverUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The self-hosted Bot API server, or null for https://api.telegram.org."
+          },
           "chatId": {
             "type": "string",
             "description": "The Telegram chat, group, or channel messages are sent to."
@@ -4021,6 +4036,7 @@
         "required": [
           "id",
           "projectId",
+          "serverUrl",
           "chatId",
           "threadId",
           "chatLabel",
@@ -4198,7 +4214,7 @@
           },
           "isCompleted": {
             "type": "boolean",
-            "description": "Whether the task is in a final column of its own project."
+            "description": "Whether the task is in a final column of its own project. An archived subtask target retains its completion state from before archiving."
           },
           "priority": {
             "type": [
@@ -7064,6 +7080,384 @@
         "required": [
           "revoked"
         ]
+      },
+      "PluginList": {
+        "type": "object",
+        "properties": {
+          "plugins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Plugin"
+            }
+          }
+        },
+        "required": [
+          "plugins"
+        ]
+      },
+      "Plugin": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "packageName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "official": {
+            "type": "boolean",
+            "description": "Ships with Kaneo. Official plugins are enabled in every workspace until a workspace admin turns them off."
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PluginSettingField"
+            },
+            "description": "The workspace settings the plugin declares."
+          },
+          "web": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "entry": {
+                "type": "string"
+              },
+              "styles": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "entry",
+              "styles"
+            ],
+            "description": "Web bundle paths, relative to the API base URL. Null when the plugin has no web entry."
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspacePluginState"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "packageName",
+          "version",
+          "description",
+          "official",
+          "settings",
+          "web",
+          "workspace"
+        ]
+      },
+      "PluginSettingField": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "placeholder": {
+                "type": "string"
+              },
+              "multiline": {
+                "type": "boolean"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "default": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "secret"
+                ]
+              },
+              "placeholder": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "label",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "number"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "step": {
+                "type": "number"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "default": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "label",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "boolean"
+                ]
+              },
+              "default": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "label",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "select"
+                ]
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "label"
+                  ]
+                }
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "default": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "type",
+              "options"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "multiselect"
+                ]
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "label"
+                  ]
+                }
+              },
+              "default": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "label",
+              "type",
+              "options"
+            ]
+          }
+        ]
+      },
+      "WorkspacePluginState": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Current settings values. Secret fields are never returned."
+          },
+          "configuredSecrets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Secret fields that have a stored value."
+          }
+        },
+        "required": [
+          "enabled",
+          "settings",
+          "configuredSecrets"
+        ],
+        "description": "Workspace state. Null unless workspaceId was given."
+      },
+      "PluginSettingsError": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Error message per settings field."
+          }
+        },
+        "required": [
+          "message",
+          "errors"
+        ]
+      },
+      "UpdateWorkspacePlugin": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Settings to change. Omitted settings keep their stored value. Use null to clear optional settings."
+          }
+        }
+      },
+      "PluginDataPurge": {
+        "type": "object",
+        "properties": {
+          "storage": {
+            "type": "integer",
+            "description": "Rows deleted from the plugin's stored data."
+          },
+          "workspaces": {
+            "type": "integer",
+            "description": "Rows deleted from the plugin's per-workspace state and settings."
+          }
+        },
+        "required": [
+          "storage",
+          "workspaces"
+        ]
       }
     },
     "parameters": {}
@@ -7498,6 +7892,143 @@
           },
           "404": {
             "description": "Calendar feed not found or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tangled-integration/webhook/{integrationId}": {
+      "post": {
+        "operationId": "receiveTangledWebhook",
+        "tags": [
+          "Tangled"
+        ],
+        "summary": "Receive a signed Tangled repository webhook",
+        "description": "Send the raw JSON payload with X-Tangled-Event and X-Tangled-Signature-256. The HMAC-SHA256 signature covers the exact request bytes. Branch pushes reconcile the current head; PR events are recorded as unsupported without changing tasks.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "required": true,
+            "name": "integrationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Delivery processed durably",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "processed",
+                        "skipped"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload or conflicting event headers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid signature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payload repository does not match the connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Active Tangled connection not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Request body timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Connection changed during processing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds one MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Invalid stored connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Processing failed; delivery can be retried",
             "content": {
               "application/json": {
                 "schema": {
@@ -10432,7 +10963,7 @@
           "Authentication"
         ],
         "summary": "Get OAuth id token",
-        "description": "Get the id_token for the current user's custom OAuth account. Returns null when the user signed in another way.",
+        "description": "Get the ID token for the current user's custom OAuth logout. Requires a browser cookie session. Returns null when no custom OAuth account exists.",
         "responses": {
           "200": {
             "description": "The id_token if available",
@@ -10446,6 +10977,16 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A browser cookie session is required",
             "content": {
               "application/json": {
                 "schema": {
@@ -10559,7 +11100,7 @@
             }
           },
           "409": {
-            "description": "Project key conflict, cross-project task relationships, or a calendar feed label that is being deleted in the destination",
+            "description": "Project key conflict, cross-project task relationships, or pending task label deletion",
             "content": {
               "application/json": {
                 "schema": {
@@ -11696,7 +12237,7 @@
           "Calendar feeds"
         ],
         "summary": "Create a calendar feed",
-        "description": "Create a calendar subscription matching any selected label, or all project tasks when no labels are selected. Tasks need a start or due date. All-day dates use the supplied time zone. Creating a missing workspace label definition also requires label:create permission.",
+        "description": "Create a calendar subscription matching any selected label, or all project tasks when no labels are selected. Tasks need a start or due date. All-day dates use the supplied time zone. Use label IDs from the project calendar label list.",
         "parameters": [
           {
             "schema": {
@@ -11765,7 +12306,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, missing project:share permission, or missing label:create permission for a new workspace label definition",
+            "description": "No access to the project, or missing project sharing permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -11786,6 +12327,108 @@
           },
           "409": {
             "description": "The project moved to another workspace while the feed was being created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/calendar-feed/project/{projectId}/labels": {
+      "get": {
+        "operationId": "listCalendarFeedLabels",
+        "tags": [
+          "Calendar feeds"
+        ],
+        "summary": "List available calendar labels",
+        "description": "Workspace labels follow their definition. Project-only labels match unlinked assignments with the same name in this project. Needs access to the project, as listing the caller's own feeds does, so their labels can be named.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calendar labels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "color": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string",
+                        "enum": [
+                          "workspace",
+                          "project"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "color",
+                      "scope"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or an API key without project:read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -12387,6 +13030,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "dueDateTimeZone": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants."
+                  },
                   "taskIds": {
                     "type": "array",
                     "items": {
@@ -12412,6 +13060,38 @@
                       "null"
                     ],
                     "description": "The new value for the chosen operation. Unused by `delete`; null clears an assignee or due date."
+                  },
+                  "expectedColumn": {
+                    "type": "object",
+                    "properties": {
+                      "workspaceId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "slug": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "projectId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "columnId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "workspaceId",
+                      "name",
+                      "slug",
+                      "projectId",
+                      "columnId"
+                    ],
+                    "description": "For updateStatus, require planned tasks and the first open column with a unique status slug, or archive tasks from the confirmed final column. Return 409 on a stale selection or workflow. Repeated IDs count once."
                   }
                 },
                 "required": [
@@ -12474,7 +13154,7 @@
             }
           },
           "409": {
-            "description": "Tasks changed projects; retry the operation",
+            "description": "Tasks changed projects, the confirmed selection or workflow changed, or labels changed concurrently. Retry the operation. If a label is being deleted, finish its deletion before assigning it again",
             "content": {
               "application/json": {
                 "schema": {
@@ -12746,7 +13426,7 @@
           "Tasks"
         ],
         "summary": "Reorder or move cards",
-        "description": "Atomically update positions and optional column status for cards in one project. Other task fields are preserved.",
+        "description": "Atomically update positions and optional column status for cards in one project. Other task fields are preserved. Each array is limited to 10,000 entries.",
         "requestBody": {
           "required": true,
           "content": {
@@ -12758,32 +13438,68 @@
                     "type": "string"
                   },
                   "expectedTasks": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "position": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": -2147483648,
+                              "maximum": 2147483647
+                            },
+                            "status": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "position",
+                            "status"
+                          ]
                         },
-                        "position": {
-                          "type": [
-                            "integer",
-                            "null"
-                          ],
-                          "minimum": 0,
-                          "maximum": 2147483646
-                        },
-                        "status": {
-                          "type": "string"
-                        }
+                        "maxItems": 10000
                       },
-                      "required": [
-                        "id",
-                        "position",
-                        "status"
-                      ]
-                    },
-                    "description": "Previous complete contents of the affected columns; stale snapshots return 409"
+                      {
+                        "type": "object",
+                        "properties": {
+                          "statuses": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1024
+                            },
+                            "minItems": 1,
+                            "maxItems": 2
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$",
+                            "description": "SHA-256 of the UTF-8 snapshot. JSON-stringify each [id, position, status] tuple without spaces, sort the strings by UTF-16 code unit and join with a single newline, without a trailing newline."
+                          }
+                        },
+                        "required": [
+                          "statuses",
+                          "count",
+                          "sha256"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ],
+                    "description": "Complete previous contents of affected columns or their digest for a large move. Stale snapshots return 409."
                   },
                   "tasks": {
                     "type": "array",
@@ -12807,7 +13523,8 @@
                         "position"
                       ]
                     },
-                    "minItems": 1
+                    "minItems": 1,
+                    "maxItems": 10000
                   }
                 },
                 "required": [
@@ -12889,7 +13606,17 @@
             }
           },
           "409": {
-            "description": "Board changed or task moved; refresh before reordering",
+            "description": "Board changed, task moved, or the requested status matches more than one destination",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB",
             "content": {
               "application/json": {
                 "schema": {
@@ -13484,6 +14211,151 @@
               }
             }
           },
+          "409": {
+            "description": "Task moved or changed order, or the status matches multiple destinations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchTask",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Update selected task fields",
+        "description": "Apply all supplied fields together. Omitted fields retain their values. Send null to clear an assignee, description, or date. When only dates change, the response omits descriptions larger than 64 KiB and sets descriptionDeferred to true. Use the task detail or description pages for the full text.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string",
+                    "enum": [
+                      "no-priority",
+                      "low",
+                      "medium",
+                      "high",
+                      "urgent"
+                    ]
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "startDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "dueDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "userId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or task fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No project access or missing task:update or task:assign permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Task changed projects or the status matches multiple destinations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -13655,7 +14527,7 @@
             }
           },
           "409": {
-            "description": "Task or project moved concurrently; retry the move",
+            "description": "Concurrent move or GitHub issue synchronization. Retry the move shortly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13956,6 +14828,16 @@
               }
             }
           },
+          "409": {
+            "description": "The status matches multiple destinations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -14186,6 +15068,11 @@
                 "properties": {
                   "dueDate": {
                     "type": "string"
+                  },
+                  "dueDateTimeZone": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants."
                   }
                 }
               }
@@ -16568,7 +17455,7 @@
           "Labels"
         ],
         "summary": "Create label",
-        "description": "Create a new label in a workspace",
+        "description": "Create or reuse a workspace label by name. With taskId, attach the label in its workspace color and return the task assignment. This requires task:update permission and, when changing an existing assignment, label:update permission.",
         "requestBody": {
           "required": true,
           "content": {
@@ -16586,7 +17473,8 @@
                     "type": "string"
                   },
                   "taskId": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "required": [
@@ -16630,7 +17518,7 @@
             }
           },
           "403": {
-            "description": "Missing label:create permission",
+            "description": "No access to the project, or missing label:create, task:update or label:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -16650,7 +17538,7 @@
             }
           },
           "409": {
-            "description": "The workspace label is being deleted",
+            "description": "The label or its task assignment is being deleted, or labels changed concurrently",
             "content": {
               "application/json": {
                 "schema": {
@@ -16735,7 +17623,7 @@
           "Labels"
         ],
         "summary": "Update label",
-        "description": "Update an existing label",
+        "description": "Update an existing label. Requires task:update permission. Editing a workspace-wide label also requires access to all projects.",
         "parameters": [
           {
             "schema": {
@@ -16800,7 +17688,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:update permission",
+            "description": "No access to the project, or missing label:update or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -16820,7 +17708,7 @@
             }
           },
           "409": {
-            "description": "The workspace label is being deleted",
+            "description": "The label is being deleted, the name conflicts with another label, or labels changed concurrently",
             "content": {
               "application/json": {
                 "schema": {
@@ -16840,7 +17728,7 @@
           "Labels"
         ],
         "summary": "Delete label",
-        "description": "Delete a label by ID. Large workspace cascades remove at most 25 task copies per request. Repeat DELETE with the same ID after HTTP 202 until HTTP 200 completes the operation. The persisted start boundary allows safe resumption after a disconnect. HTTP 429 asks the caller to retry later.",
+        "description": "Delete a label by ID. Requires task:update permission. Deleting a workspace-wide label also requires access to all projects. Large workspace cascades remove at most 25 task copies per request. Repeat DELETE with the same ID after HTTP 202 until HTTP 200 completes the operation. The persisted start boundary allows safe resumption after a disconnect. HTTP 429 asks the caller to retry later.",
         "parameters": [
           {
             "schema": {
@@ -16883,7 +17771,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:delete permission",
+            "description": "No access to the project, or missing label:delete or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -16903,7 +17791,7 @@
             }
           },
           "429": {
-            "description": "Deletion capacity is busy; retry after Retry-After",
+            "description": "Deletion is busy; retry after Retry-After",
             "content": {
               "application/json": {
                 "schema": {
@@ -16922,7 +17810,7 @@
           "Labels"
         ],
         "summary": "Attach label to task",
-        "description": "Attach an existing label to a task",
+        "description": "Attach an existing label to a task. Requires task:update permission.",
         "parameters": [
           {
             "schema": {
@@ -16983,7 +17871,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:update permission",
+            "description": "No access to the project, or missing label:update or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -17003,7 +17891,7 @@
             }
           },
           "409": {
-            "description": "The workspace label is being deleted",
+            "description": "The label or its task assignment is being deleted, or labels changed concurrently",
             "content": {
               "application/json": {
                 "schema": {
@@ -17023,7 +17911,7 @@
           "Labels"
         ],
         "summary": "Detach label from task",
-        "description": "Detach a label from its current task",
+        "description": "Detach a label from its current task. Requires task:update permission.",
         "parameters": [
           {
             "schema": {
@@ -17066,7 +17954,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:update permission",
+            "description": "No access to the project, or missing label:update or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -19514,7 +20402,7 @@
             }
           },
           "409": {
-            "description": "Integration or import changed; refresh before resuming",
+            "description": "Integration or import changed, or an imported label is being deleted; retry after resolving the conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -20158,6 +21046,663 @@
           },
           "404": {
             "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/tangled-integration/project/{projectId}/outcome": {
+      "get": {
+        "operationId": "getTangledOutcome",
+        "tags": [
+          "Tangled"
+        ],
+        "summary": "Get the latest sanitized Tangled processing outcome",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest outcome, or null before a delivery",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "eventType": {
+                      "type": "string",
+                      "enum": [
+                        "push",
+                        "pull_request",
+                        "reconciliation"
+                      ]
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "applied",
+                        "skipped",
+                        "failed"
+                      ]
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "branch_linked",
+                        "branch_unchanged",
+                        "branch_missing",
+                        "branch_unmatched",
+                        "branch_conflict",
+                        "task_not_found",
+                        "tag_ignored",
+                        "pull_request_unsupported",
+                        "upstream_failed",
+                        "repository_changed"
+                      ]
+                    },
+                    "ref": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "checkedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "eventType",
+                    "outcome",
+                    "code",
+                    "ref",
+                    "checkedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Workspace manage_settings permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project or Tangled connection not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/tangled-integration/project/{projectId}": {
+      "get": {
+        "operationId": "getTangledProjectIntegration",
+        "tags": [
+          "Tangled"
+        ],
+        "summary": "Get Tangled project connection",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tangled connection, or null when disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "integrationId": {
+                      "type": "string"
+                    },
+                    "webhookUrl": {
+                      "type": "string",
+                      "description": "Public URL for signed Tangled webhook deliveries"
+                    },
+                    "baseUrl": {
+                      "type": "string"
+                    },
+                    "repositoryId": {
+                      "type": "string"
+                    },
+                    "repositoryDid": {
+                      "type": "string"
+                    },
+                    "repositoryUrl": {
+                      "type": "string"
+                    },
+                    "branchPattern": {
+                      "type": "string"
+                    },
+                    "isActive": {
+                      "type": "boolean"
+                    },
+                    "hasSecret": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "integrationId",
+                    "webhookUrl",
+                    "baseUrl",
+                    "repositoryId",
+                    "repositoryDid",
+                    "repositoryUrl",
+                    "branchPattern",
+                    "isActive",
+                    "hasSecret"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Project access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createTangledProjectIntegration",
+        "tags": [
+          "Tangled"
+        ],
+        "summary": "Connect a Tangled repository",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "baseUrl": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "HTTPS origin of the Tangled read API, for example https://api.tangled.org"
+                  },
+                  "repositoryDid": {
+                    "type": "string",
+                    "pattern": "^did:[a-z0-9]+:[A-Za-z0-9._:%-]+$",
+                    "description": "Stable repository DID, distinct from the webhook repository identity"
+                  },
+                  "repositoryId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Webhook repository.full_name: owner DID followed by / and the lowercased repository name"
+                  },
+                  "repositoryUrl": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "branchPattern": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "isActive": {
+                    "type": "boolean"
+                  },
+                  "webhookSecret": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "baseUrl",
+                  "repositoryDid",
+                  "repositoryId",
+                  "repositoryUrl",
+                  "branchPattern",
+                  "isActive",
+                  "webhookSecret"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored Tangled connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "integrationId": {
+                      "type": "string"
+                    },
+                    "webhookUrl": {
+                      "type": "string",
+                      "description": "Public URL for signed Tangled webhook deliveries"
+                    },
+                    "baseUrl": {
+                      "type": "string"
+                    },
+                    "repositoryId": {
+                      "type": "string"
+                    },
+                    "repositoryDid": {
+                      "type": "string"
+                    },
+                    "repositoryUrl": {
+                      "type": "string"
+                    },
+                    "branchPattern": {
+                      "type": "string"
+                    },
+                    "isActive": {
+                      "type": "boolean"
+                    },
+                    "hasSecret": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "integrationId",
+                    "webhookUrl",
+                    "baseUrl",
+                    "repositoryId",
+                    "repositoryDid",
+                    "repositoryUrl",
+                    "branchPattern",
+                    "isActive",
+                    "hasSecret"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid Tangled connection settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Workspace manage_settings permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tangled connection already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          },
+          "502": {
+            "description": "Tangled repository could not be verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateTangledProjectIntegration",
+        "tags": [
+          "Tangled"
+        ],
+        "summary": "Update Tangled project connection",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "baseUrl": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "HTTPS origin of the Tangled read API, for example https://api.tangled.org"
+                  },
+                  "repositoryDid": {
+                    "type": "string",
+                    "pattern": "^did:[a-z0-9]+:[A-Za-z0-9._:%-]+$",
+                    "description": "Stable repository DID, distinct from the webhook repository identity"
+                  },
+                  "repositoryId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Webhook repository.full_name: owner DID followed by / and the lowercased repository name"
+                  },
+                  "repositoryUrl": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "branchPattern": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "isActive": {
+                    "type": "boolean"
+                  },
+                  "webhookSecret": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Tangled connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "integrationId": {
+                      "type": "string"
+                    },
+                    "webhookUrl": {
+                      "type": "string",
+                      "description": "Public URL for signed Tangled webhook deliveries"
+                    },
+                    "baseUrl": {
+                      "type": "string"
+                    },
+                    "repositoryId": {
+                      "type": "string"
+                    },
+                    "repositoryDid": {
+                      "type": "string"
+                    },
+                    "repositoryUrl": {
+                      "type": "string"
+                    },
+                    "branchPattern": {
+                      "type": "string"
+                    },
+                    "isActive": {
+                      "type": "boolean"
+                    },
+                    "hasSecret": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "integrationId",
+                    "webhookUrl",
+                    "baseUrl",
+                    "repositoryId",
+                    "repositoryDid",
+                    "repositoryUrl",
+                    "branchPattern",
+                    "isActive",
+                    "hasSecret"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid resulting Tangled connection settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Workspace manage_settings permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project or Tangled connection not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Connection changed, or a different repository DID requires disconnecting and reconnecting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          },
+          "502": {
+            "description": "Tangled repository could not be verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTangledProjectIntegration",
+        "tags": [
+          "Tangled"
+        ],
+        "summary": "Disconnect Tangled project",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Disconnected Tangled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Workspace manage_settings permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project or Tangled connection not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -22429,7 +23974,7 @@
           "Telegram"
         ],
         "summary": "Create Telegram integration",
-        "description": "Create or replace the Telegram integration for a project. The bot token and chat are checked for shape only, not against Telegram.",
+        "description": "Create or replace the Telegram integration for a project. The bot token and chat are checked for shape only, not against Telegram. A custom serverUrl must use https unless private destinations are allowed.",
         "parameters": [
           {
             "schema": {
@@ -22451,6 +23996,11 @@
                     "type": "string",
                     "minLength": 1,
                     "description": "A Telegram bot token, in the form 123456789:AA..."
+                  },
+                  "serverUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "An http(s) URL of a self-hosted Bot API server, without a query, fragment, or credentials. Defaults to https://api.telegram.org."
                   },
                   "chatId": {
                     "type": "string",
@@ -22506,7 +24056,7 @@
             }
           },
           "400": {
-            "description": "The bot token or chat failed validation",
+            "description": "The bot token, chat, or server URL failed validation",
             "content": {
               "application/json": {
                 "schema": {
@@ -22577,6 +24127,22 @@
                   "botToken": {
                     "type": "string"
                   },
+                  "expectedServerUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri",
+                    "description": "The serverUrl from the last read, or null for the official server. If supplied, the update is rejected when the stored server URL differs."
+                  },
+                  "serverUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri",
+                    "description": "An http(s) URL of a self-hosted Bot API server, without a query, fragment, or credentials, or null to use https://api.telegram.org. Changing it requires the bot token."
+                  },
                   "chatId": {
                     "type": "string"
                   },
@@ -22635,7 +24201,7 @@
             }
           },
           "400": {
-            "description": "The resulting config failed validation",
+            "description": "The resulting config failed validation, or serverUrl changed without a bot token",
             "content": {
               "application/json": {
                 "schema": {
@@ -22666,6 +24232,16 @@
           },
           "404": {
             "description": "Project or Telegram integration not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The current server URL differs from expectedServerUrl",
             "content": {
               "application/json": {
                 "schema": {
@@ -23240,7 +24816,7 @@
                   "url": {
                     "type": "string",
                     "format": "uri",
-                    "description": "An HTTP or HTTPS URL"
+                    "description": "A URL, such as an HTTPS link or an app link like obsidian://. Pull request links must use HTTP or HTTPS. javascript:, data:, vbscript:, file: and blob: URLs are rejected."
                   },
                   "title": {
                     "type": "string",
@@ -23675,7 +25251,8 @@
                       "issue_opened",
                       "issue_closed",
                       "issue_reopened"
-                    ]
+                    ],
+                    "description": "Tangled supports only branch_push; pull request and issue events are not available."
                   },
                   "columnId": {
                     "type": "string"
@@ -27357,7 +28934,7 @@
           "Admin"
         ],
         "summary": "Email a password reset link",
-        "description": "Email the user a single-use link to choose a new password, using the regular reset lifetime. The link is never returned to the administrator. Requires the `users:credentials` instance permission; API keys are rejected.",
+        "description": "Email the user a single-use link to choose a new password, using the regular reset lifetime. The link is never returned to the administrator. Requires the `users:credentials` instance permission. Cookie-authenticated requests require a trusted origin. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -27453,7 +29030,7 @@
           "Admin"
         ],
         "summary": "Email a verification link",
-        "description": "Email the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Requires the `users:credentials` instance permission; API keys are rejected.",
+        "description": "Email the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Requires the `users:credentials` instance permission. Cookie-authenticated requests require a trusted origin. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -27802,7 +29379,7 @@
           "Admin"
         ],
         "summary": "Update a user",
-        "description": "Change a user's name, email, or instance role. A new email must be verified again. You can't change your own role or remove the last administrator. Requires the `users:update` instance permission; API keys are rejected.",
+        "description": "Change a user's name, email, or instance role. Only instance administrators can change a login email, and the new address must be verified again. You can't change your own role or remove the last administrator. Requires the `users:update` instance permission; API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -28673,7 +30250,7 @@
         ],
         "operationId": "listInstanceWebhooks",
         "summary": "List instance webhooks",
-        "description": "Returns configuration without signing secrets. Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Returns configuration without signing secrets. Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "responses": {
           "200": {
             "description": "Instance webhooks",
@@ -28696,7 +30273,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -28726,7 +30303,7 @@
         ],
         "operationId": "createInstanceWebhook",
         "summary": "Create an instance webhook",
-        "description": "The signing secret is returned once. URLs must resolve to public addresses (HTTPS in production). Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "The signing secret is returned once. URLs must resolve to public addresses (HTTPS in production). Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "requestBody": {
           "required": true,
           "content": {
@@ -28802,7 +30379,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -28844,7 +30421,7 @@
         ],
         "operationId": "updateInstanceWebhook",
         "summary": "Update an instance webhook",
-        "description": "Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -28931,7 +30508,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -28961,7 +30538,7 @@
         ],
         "operationId": "deleteInstanceWebhook",
         "summary": "Delete an instance webhook",
-        "description": "Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -28995,7 +30572,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -29027,7 +30604,7 @@
         ],
         "operationId": "rotateInstanceWebhookSecret",
         "summary": "Rotate a webhook signing secret",
-        "description": "Returns the new secret once. Queued deliveries use the new secret. Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Returns the new secret once. Queued deliveries use the new secret. Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -29061,7 +30638,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -29103,7 +30680,7 @@
         ],
         "operationId": "testInstanceWebhook",
         "summary": "Queue a test webhook delivery",
-        "description": "Queues a webhook.test event regardless of selected categories. Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Queues a webhook.test event regardless of selected categories. Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -29137,7 +30714,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -29179,7 +30756,7 @@
         ],
         "operationId": "listInstanceWebhookDeliveries",
         "summary": "List recent webhook deliveries",
-        "description": "The latest 20 deliveries, without payloads, URLs, secrets or response bodies. Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "The latest 20 deliveries, without payloads, URLs, secrets or response bodies. Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -29216,7 +30793,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -29590,6 +31167,260 @@
           },
           "404": {
             "description": "User or API key not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/plugins": {
+      "get": {
+        "operationId": "listPlugins",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "List plugins",
+        "description": "List the plugins installed on this instance. With workspaceId, each plugin also includes whether it is enabled in that workspace and its settings. Secret settings are never returned.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Include whether each plugin is enabled in this workspace, and its settings. Requires membership."
+            },
+            "required": false,
+            "description": "Include whether each plugin is enabled in this workspace, and its settings. Requires membership.",
+            "name": "workspaceId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Installed plugins",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/plugins/{pluginId}/workspace/{workspaceId}": {
+      "put": {
+        "operationId": "updateWorkspacePlugin",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Update a plugin in a workspace",
+        "description": "Enable or disable a plugin in a workspace and save its settings. Omitted fields keep their current value. Enabling a plugin requires its required settings to be filled in.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "pluginId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkspacePlugin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The plugin's state in the workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspacePluginState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body, or settings that failed validation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginSettingsError"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No workspace access, or missing workspace:manage_settings permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Plugin not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Plugin settings changed; retry the update",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/plugins/{pluginId}/data": {
+      "delete": {
+        "operationId": "purgePluginData",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Delete a plugin's data",
+        "description": "Delete everything a plugin stored and its settings in every workspace. Only works for a plugin that is no longer installed: remove it from kaneo.config.ts, or turn a built-in plugin off there, and restart Kaneo first. Requires a signed-in session with the instance:settings permission; API keys are rejected. This cannot be undone.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "description": "The plugin's ID: lowercase letters, digits and dashes, like kaneo-plugin-task-progress."
+            },
+            "required": true,
+            "description": "The plugin's ID: lowercase letters, digits and dashes, like kaneo-plugin-task-progress.",
+            "name": "pluginId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rows deleted from each table",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginDataPurge"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid plugin ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the instance:settings permission or is authenticated with an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The plugin is still installed, or plugins are turned off with DISABLE_PLUGINS",
             "content": {
               "application/json": {
                 "schema": {

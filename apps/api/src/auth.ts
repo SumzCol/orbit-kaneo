@@ -45,7 +45,7 @@ import {
 import type { AccessControl } from "better-auth/plugins/access";
 import type { UserWithAnonymous } from "better-auth/plugins/anonymous";
 import { config } from "dotenv-mono";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   assertBackchannelLogoutEnv,
   resolveBackchannelLogoutConfig,
@@ -100,6 +100,7 @@ import clearEmailVerificationOnAdminChange from "./user/controllers/clear-email-
 import deleteAccountData from "./user/controllers/delete-account-data";
 import prepareAdminUserRemoval from "./user/controllers/prepare-admin-user-removal";
 import refreshManagedProfile from "./user/controllers/refresh-managed-profile";
+import { getAuthEmailSubjects } from "./utils/auth-email-subjects";
 import { resolveAuthSecret } from "./utils/auth-secret";
 import {
   canSendSignInEmail,
@@ -107,6 +108,7 @@ import {
   userExistsByEmail,
 } from "./utils/check-registration-allowed";
 import { checkWorkspaceName } from "./utils/check-workspace-name";
+import { checkWorkspaceRoleName } from "./utils/check-workspace-role-name";
 import {
   assertCustomOAuthEnv,
   parseManagedProfileFields,
@@ -198,22 +200,28 @@ try {
 }
 
 async function getUserLocale(email: string) {
+  const address = email.trim();
+  if (!address) return null;
+
   const [user] = await db
     .select({ locale: schema.userTable.locale })
     .from(schema.userTable)
-    .where(eq(schema.userTable.email, email))
+    .where(eq(schema.userTable.email, address))
     .limit(1);
+  if (user) return user.locale ?? null;
 
-  return user?.locale ?? null;
-}
+  const matches = await db
+    .select({ locale: schema.userTable.locale })
+    .from(schema.userTable)
+    .where(
+      eq(
+        sql`lower(${schema.userTable.email} COLLATE "C")`,
+        sql`lower(${address} COLLATE "C")`,
+      ),
+    )
+    .limit(2);
 
-function getLocaleKey(locale?: string | null) {
-  const normalized = locale?.toLowerCase();
-  if (normalized?.startsWith("de")) return "de";
-  if (normalized?.startsWith("vi")) return "vi";
-  if (normalized?.startsWith("ja")) return "ja";
-  if (normalized === "zh-tw") return "zh-tw";
-  return "en";
+  return matches.length === 1 ? (matches[0]?.locale ?? null) : null;
 }
 
 function isEmailCodeSignInAvailable() {
@@ -237,50 +245,6 @@ async function shouldDeliverSignInEmail(email: string) {
     return canSendSignInEmail(email);
   }
   return true;
-}
-
-function getAuthEmailCopy(locale?: string | null, instanceName = "Kaneo") {
-  const localeKey = getLocaleKey(locale);
-
-  if (localeKey === "de") {
-    return {
-      magicLinkSubject: `Anmeldelink für ${instanceName}`,
-      otpSubject: (otp: string) =>
-        `${otp} ist dein ${instanceName}-Anmeldecode`,
-      passwordResetSubject: `${instanceName}-Passwort zurücksetzen`,
-    };
-  }
-
-  if (localeKey === "vi") {
-    return {
-      magicLinkSubject: `Liên kết đăng nhập ${instanceName}`,
-      otpSubject: (otp: string) =>
-        `${otp} là mã đăng nhập ${instanceName} của bạn`,
-      passwordResetSubject: `Đặt lại mật khẩu ${instanceName}`,
-    };
-  }
-
-  if (localeKey === "ja") {
-    return {
-      magicLinkSubject: `${instanceName} ログインリンク`,
-      otpSubject: (otp: string) => `${instanceName} のサインインコード: ${otp}`,
-      passwordResetSubject: `${instanceName} のパスワードをリセット`,
-    };
-  }
-
-  if (localeKey === "zh-tw") {
-    return {
-      magicLinkSubject: `${instanceName} 登入連結`,
-      otpSubject: (otp: string) => `你的 ${instanceName} 登入驗證碼：${otp}`,
-      passwordResetSubject: `重設 ${instanceName} 密碼`,
-    };
-  }
-
-  return {
-    magicLinkSubject: `Login for ${instanceName}`,
-    otpSubject: (otp: string) => `${otp} is your ${instanceName} sign-in code`,
-    passwordResetSubject: `Reset your ${instanceName} password`,
-  };
 }
 
 function getDeviceAuthClientIds(): Set<string> {
@@ -371,7 +335,7 @@ export const auth = betterAuth({
         getUserLocale(user.email).then((locale) =>
           sendPasswordResetEmail(
             user.email,
-            (name) => getAuthEmailCopy(locale, name).passwordResetSubject,
+            (name) => getAuthEmailSubjects(locale, name).passwordResetSubject,
             {
               resetLink: url,
               userName: user.name,
@@ -430,7 +394,7 @@ export const auth = betterAuth({
           const locale = await getUserLocale(email);
           await sendMagicLinkEmail(
             email,
-            (name) => getAuthEmailCopy(locale, name).magicLinkSubject,
+            (name) => getAuthEmailSubjects(locale, name).magicLinkSubject,
             {
               magicLink: url,
               locale,
@@ -458,7 +422,8 @@ export const auth = betterAuth({
                   const locale = await getUserLocale(email);
                   await sendOtpEmail(
                     email,
-                    (name) => getAuthEmailCopy(locale, name).otpSubject(otp),
+                    (name) =>
+                      getAuthEmailSubjects(locale, name).otpSubject(otp),
                     {
                       otp,
                       locale,
@@ -608,7 +573,10 @@ export const auth = betterAuth({
               updatedAt: now,
             }));
             if (rows.length > 0) {
-              await db.insert(schema.workspaceRoleTable).values(rows);
+              await db
+                .insert(schema.workspaceRoleTable)
+                .values(rows)
+                .onConflictDoNothing();
             }
           } catch (error) {
             console.error(
@@ -956,6 +924,31 @@ export const auth = betterAuth({
         );
         if (ctx.path === "/admin/remove-user") {
           await prepareAdminUserRemoval(ctx);
+        }
+
+        if (
+          ctx.path === "/organization/create-role" &&
+          typeof ctx.body?.role === "string"
+        ) {
+          const check = checkWorkspaceRoleName(ctx.body.role);
+          if (!check.ok) {
+            throw new APIError("BAD_REQUEST", {
+              code: "INVALID_ROLE_NAME",
+              message: check.reason,
+            });
+          }
+        }
+        if (
+          ctx.path === "/organization/update-role" &&
+          typeof ctx.body?.data?.roleName === "string"
+        ) {
+          const check = checkWorkspaceRoleName(ctx.body.data.roleName);
+          if (!check.ok) {
+            throw new APIError("BAD_REQUEST", {
+              code: "INVALID_ROLE_NAME",
+              message: check.reason,
+            });
+          }
         }
 
         if (

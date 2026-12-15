@@ -1,4 +1,6 @@
+import { scheduleOrphanedAssetCleanup } from "../../../storage/cleanup-assets";
 import { resumeLabelChanges } from "../../sync/resume-label-changes";
+import { isPendingLabelDeletionError } from "../../../label/is-pending-label-deletion-error";
 import { acceptsIssue, readSyncRules } from "../../sync/rules";
 import { handleGitlabIssueOpened } from "./issue-opened";
 import { withIntegrationLink } from "../../github/services/with-integration-link";
@@ -28,9 +30,11 @@ import {
 import type {
   GitlabWebhookLabel,
   GitlabWebhookProject,
+  GitlabWebhookUser,
 } from "../utils/payload";
 import { labelColor, labelTitles } from "../utils/payload";
 import { isSystemLabelName } from "../utils/system-labels";
+import { gitlabActor } from "../utils/webhook-actor";
 import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
 
 // Edits and label changes arrive together as one "update" action.
@@ -52,6 +56,7 @@ type IssueUpdatedPayload = {
       current?: GitlabWebhookLabel[];
     };
   };
+  user?: GitlabWebhookUser | null;
   project: GitlabWebhookProject;
 };
 
@@ -231,6 +236,12 @@ export async function handleGitlabIssueUpdated(
                 !isEchoOf(metadata.lastSync?.description, "kaneo", issueBody)
               ) {
                 const description = taskDescriptionFromIssue(issue.description);
+                await scheduleOrphanedAssetCleanup(
+                  db,
+                  task.id,
+                  task.description,
+                  description,
+                );
                 updateData.description = description;
                 lastSync.description = {
                   timestamp: now,
@@ -301,13 +312,19 @@ export async function handleGitlabIssueUpdated(
             labelChanges.statusChanged &&
             status !== previousStatus
           ) {
-            const statusResult = await updateTaskStatus(task.id, status, db);
+            const statusResult = await updateTaskStatus(
+              task.id,
+              status,
+              db,
+              gitlabActor(payload.user),
+            );
             if (
               statusResult.applied &&
               statusResult.before.status !== statusResult.after.status
             ) {
               afterCommit(() =>
                 publishEvent("task.status_changed", {
+                  workspaceId: integration.project?.workspaceId,
                   sourceIntegrationId: integration.id,
                   taskId: statusResult.after.id,
                   projectId: statusResult.after.projectId,
@@ -341,6 +358,8 @@ export async function handleGitlabIssueUpdated(
         },
       );
     } catch (error) {
+      // A rejected assignment must not acknowledge the webhook as successful.
+      if (isPendingLabelDeletionError(error)) throw error;
       console.error("GitLab issue update handler failed for integration", {
         integrationId: integration.id,
         issueIid: issue.iid,

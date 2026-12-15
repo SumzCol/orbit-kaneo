@@ -156,6 +156,13 @@
 				"statusLoadError": "Project statuses couldn’t be loaded."
 			}
 		},
+		"plugins": {
+			"commandFailed": "Perintah plugin gagal",
+			"failedToLoad": "Plugin ini gagal dimuat",
+			"openTaskFailed": "Tidak dapat membuka tugas",
+			"unavailable": "Tampilan plugin ini tidak tersedia",
+			"layoutPageTitle": "{{name}} / {{view}}"
+		},
 		"editor": {
 			"link": {
 				"label": "URL tautan",
@@ -667,7 +674,7 @@
 			"toastRuleSavedGeneric": "Aturan notifikasi ruang kerja disimpan",
 			"toastRuleRemovedGeneric": "Aturan notifikasi ruang kerja dihapus",
 			"eventPreferencesTitle": "Beri tahu saya tentang",
-			"eventPreferencesDescription": "Komentar, sebutan, dan perubahan status yang Anda buat sendiri tidak akan memicu notifikasi untuk Anda.",
+			"eventPreferencesDescription": "Anda tidak akan menerima notifikasi untuk penugasan, komentar, sebutan, atau perubahan status yang Anda buat sendiri.",
 			"eventTaskAssignments": "Penugasan",
 			"eventComments": "Komentar dan sebutan",
 			"eventCommentsHint": "Komentar baru di tugas Anda, dan siapa pun yang menyebut Anda dengan @mention.",
@@ -678,7 +685,7 @@
 			"saveEventPreferences": "Simpan jenis notifikasi",
 			"channelNotConnected": "Tidak terhubung",
 			"channelOff": "Nonaktif",
-			"channelsDescription": "Notifikasi selalu muncul di Kaneo. Hubungkan kanal untuk menerimanya juga di tempat lain.",
+			"channelsDescription": "Untuk menerima notifikasi di luar Kaneo, hubungkan satu kanal dan atur ruang kerja Anda di bawah ini.",
 			"channelsTitle": "Kanal",
 			"configure": "Atur",
 			"configureChannel": "Atur {{channel}}",
@@ -719,7 +726,7 @@
 			"stopSending": "Berhenti mengirim",
 			"stopSendingDescription": "Notifikasi dari ruang kerja ini hanya akan muncul di Kaneo.",
 			"stopSendingTitle": "Berhenti mengirim dari {{workspaceName}}?",
-			"workspacesDescription": "Pilih ruang kerja dan proyek mana yang dapat menggunakan kanal Anda.",
+			"workspacesDescription": "Untuk menerima notifikasi di luar Kaneo, pilih kanal dan simpan satu aturan untuk setiap ruang kerja.",
 			"workspacesTitle": "Ruang kerja"
 		},
 		"preferencesPage": {
@@ -744,7 +751,6 @@
 			"selectViewMode": "Pilih mode tampilan",
 			"board": "Papan",
 			"list": "Daftar",
-			"gantt": "Gantt",
 			"priorityIcons": "Ikon prioritas",
 			"priorityIconsDescription": "Tampilan prioritas tugas di kartu, baris, dan menu.",
 			"priorityIconsMarks": "Tanda",
@@ -946,7 +952,8 @@
 			"connect": "Hubungkan",
 			"configure": "Konfigurasi",
 			"done": "Selesai",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
 		},
 		"projectVisibility": {
 			"pageTitle": "Visibilitas Proyek",
@@ -1157,7 +1164,9 @@
 			"validation": {
 				"botTokenInvalid": "Masukkan token bot Telegram yang valid",
 				"chatIdRequired": "Chat ID wajib diisi",
-				"threadIdInvalid": "Masukkan ID topik yang valid"
+				"threadIdInvalid": "Masukkan ID topik yang valid",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Integrasi Telegram berhasil disimpan",
@@ -1172,6 +1181,9 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "Buat bot dengan BotFather dan tempel tokennya di sini.",
 			"botTokenHintConfigured": "Token saat ini: {{token}}",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "Chat ID",
 			"chatIdPlaceholder": "-1001234567890 atau @team_updates",
 			"threadIdLabel": "ID topik",
@@ -1231,7 +1243,8 @@
 				"pr_opened": "Pull request dibuka",
 				"pr_merged": "Pull request digabungkan",
 				"issue_opened": "Issue dibuka",
-				"issue_closed": "Issue ditutup"
+				"issue_closed": "Issue ditutup",
+				"issue_reopened": "Issue dibuka kembali"
 			},
 			"connectMore": "Hubungkan {{providers}} di <link>Integrasi</link> untuk mengotomatiskannya juga.",
 			"dontMove": "Jangan pindahkan",
@@ -1447,7 +1460,9 @@
 			"validation": {
 				"nameRequired": "Nama wajib diisi",
 				"nameExists": "Peran dengan nama tersebut sudah ada",
-				"permissionRequired": "Pilih setidaknya satu izin"
+				"permissionRequired": "Pilih setidaknya satu izin",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Peran dibuat",
@@ -1863,7 +1878,8 @@
 			"revokeConfirm": "Cabut feed",
 			"revokeConfirmDescription": "Aplikasi kalender yang menggunakan tautan ini tidak akan menerima pembaruan lagi. Tindakan ini tidak dapat dibatalkan.",
 			"revokeConfirmTitle": "Cabut feed ini?",
-			"revoking": "Mencabut…"
+			"revoking": "Mencabut…",
+			"projectLabel": "{{name}} (hanya proyek ini)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -1963,6 +1979,43 @@
 				"title": "Terima kasih telah berlangganan",
 				"description": "Pembayaran diterima. Paket di bawah akan diperbarui setelah dikonfirmasi."
 			}
+		},
+		"workspacePlugins": {
+			"empty": {
+				"description": "Plugin ditambahkan oleh administrator instans di kaneo.config.ts. Setelah dipasang, plugin akan muncul di sini agar admin ruang kerja dapat mengaktifkannya.",
+				"link": "Pelajari tentang plugin",
+				"title": "Belum ada plugin terpasang"
+			},
+			"enable": "Aktifkan {{name}}",
+			"form": {
+				"none": "Tidak ada",
+				"save": "Simpan pengaturan",
+				"secretCancel": "Batal",
+				"secretClear": "Hapus",
+				"secretConfigured": "Dikonfigurasi",
+				"secretPlaceholder": "Masukkan nilai baru",
+				"secretReplace": "Ganti",
+				"secretUndo": "Urungkan",
+				"secretWillClear": "Akan dihapus saat Anda menyimpan",
+				"selectPlaceholder": "Pilih opsi"
+			},
+			"loadError": "Tidak dapat memuat plugin. Muat ulang halaman untuk mencoba lagi.",
+			"pageTitle": "Pengaturan Plugin",
+			"status": {
+				"failed": "Gagal dimuat",
+				"loaded": "Aktif",
+				"loading": "Memuat"
+			},
+			"subtitle": "Pilih plugin terpasang yang digunakan ruang kerja ini dan konfigurasikan.",
+			"title": "Plugin",
+			"toast": {
+				"disabled": "{{name}} dinonaktifkan",
+				"enabled": "{{name}} diaktifkan",
+				"invalid": "Beberapa pengaturan perlu diperiksa",
+				"saved": "Pengaturan plugin disimpan",
+				"updateError": "Tidak dapat memperbarui plugin"
+			},
+			"builtIn": "Bawaan"
 		},
 		"syncRules": {
 			"addLabel": "Add label",
@@ -2480,6 +2533,7 @@
 				"roleDeleted": "Role deleted",
 				"roleUpdated": "Role updated",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "Data plugin dihapus",
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
@@ -2739,7 +2793,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Memerlukan SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -2789,6 +2843,43 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
 		}
 	},
 	"navigation": {
@@ -2811,7 +2902,8 @@
 				"navigate": "Navigasi",
 				"open": "Buka",
 				"close": "Tutup"
-			}
+			},
+			"plugins": "Plugin"
 		},
 		"sidebar": {
 			"projects": "Proyek",
@@ -3030,7 +3122,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Tenggat tugas segera tiba",
-				"content": "{{taskTitle}} jatuh tempo dalam {{leadTime}}"
+				"content": "{{taskTitle}} jatuh tempo dalam {{leadTime}}",
+				"contentSoon": "Tenggat {{taskTitle}} sudah dekat"
 			},
 			"task_overdue": {
 				"title": "Tugas terlambat",
@@ -3480,10 +3573,7 @@
 		"backlog": {
 			"pageTitle": "Backlog {{name}}",
 			"noTasksToMove": "Tidak ada tugas terencana untuk dipindahkan",
-			"moveAllConfirm": "Pindahkan semua {{count}} tugas terencana ke Perlu Dikerjakan?",
-			"moveAllSuccess": "Memindahkan {{count}} tugas ke Perlu Dikerjakan",
 			"plan": "Rencanakan",
-			"moveAllTooltip": "Pindahkan Semua yang Direncanakan ke Perlu Dikerjakan",
 			"moveAll": "Pindahkan Semua",
 			"addTask": "Tambah tugas",
 			"sections": {
@@ -3495,7 +3585,12 @@
 				"dueThisWeek": "Tenggat minggu ini",
 				"dueNextWeek": "Tenggat minggu depan",
 				"noDueDate": "Tanpa tenggat"
-			}
+			},
+			"moveAllToColumnConfirm": "Pindahkan semua {{count}} tugas yang direncanakan ke “{{column}}”?",
+			"moveAllToColumnSuccess": "{{count}} tugas dipindahkan ke “{{column}}”",
+			"moveAllToBoardTooltip": "Pindahkan semua tugas yang direncanakan ke papan",
+			"noOpenColumn": "Sebelum memindahkan tugas, tambahkan kolom terbuka dengan status unik ke papan.",
+			"moveAllChanged": "Backlog atau kolom tujuan telah berubah. Periksa kembali backlog dan coba lagi."
 		},
 		"sort": {
 			"direction": "Arah",
@@ -3668,6 +3763,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"dayTasksAriaLabel": "Tampilkan semua tugas untuk {{date}}",
 			"moreTasks": "+{{count}} lainnya",
 			"nextMonth": "Bulan berikutnya",
@@ -4332,6 +4429,7 @@
 		"errors": {
 			"notSignedIn": "Belum masuk",
 			"unreachable": "Tidak dapat menjangkau server. Periksa koneksi dan alamat server Anda.",
+			"httpsRequired": "Gunakan alamat HTTPS untuk masuk dengan aman.",
 			"sessionExpired": "Sesi Anda telah berakhir. Silakan masuk lagi.",
 			"forbidden": "Anda tidak memiliki izin untuk melakukannya.",
 			"notFound": "Tidak ditemukan.",
@@ -4344,6 +4442,7 @@
 			"deviceFailed": "Gagal masuk dengan perangkat (HTTP {{status}}).",
 			"apiKeyRejected": "API key tersebut ditolak.",
 			"signInRejected": "Server tidak menerima permintaan masuk.",
+			"unsupportedImage": "Format gambar ini tidak didukung. Pilih gambar lain.",
 			"uploadFailed": "Unggahan gagal ({{status}})"
 		},
 		"signIn": {
@@ -4353,7 +4452,7 @@
 			"captcha": "Server ini memerlukan pemeriksaan browser untuk langkah ini. Gunakan “Lanjutkan di browser”.",
 			"invalidClient": "Server ini tidak mengizinkan masuk dengan perangkat. Minta admin menambahkan “kaneo-cli” ke DEVICE_AUTH_CLIENT_IDS, atau masuk dengan kata sandi atau API key.",
 			"serverAddress": "Alamat server",
-			"serverAddressHint": "Alamat yang Anda gunakan untuk membuka Kaneo. Gunakan http:// untuk server tanpa TLS. Jika API berjalan di host lain, masukkan alamat API.",
+			"serverAddressHint": "Masukkan alamat HTTPS Kaneo. Jika API berjalan di server lain, gunakan alamat HTTPS API tersebut.",
 			"connect": "Hubungkan",
 			"recent": "Terbaru",
 			"change": "Ubah",
@@ -4469,7 +4568,8 @@
 				"empty": "Tidak ada tautan",
 				"url": "URL",
 				"titleLabel": "Judul",
-				"optional": "Opsional"
+				"optional": "Opsional",
+				"openFailed": "Couldn’t open this link."
 			},
 			"time": {
 				"title": "Waktu",

@@ -11,11 +11,11 @@ import { useBulkRequestStore } from "@/components/bulk-selection/bulk-request-st
 import { shortcutRegistry } from "@/lib/shortcuts/registry";
 import { ShortcutTestWrapper } from "@/lib/shortcuts/shortcut-test-wrapper";
 import useBulkSelectionStore from "@/store/bulk-selection";
-import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 import { useTaskActionShortcuts } from "./use-task-action-shortcuts";
 
 const mocks = vi.hoisted(() => ({
+  project: undefined as ProjectWithTasks | undefined,
   bulkAssign: vi.fn(),
   bulkDueDate: vi.fn(),
   writeText: vi.fn(),
@@ -25,6 +25,9 @@ const mocks = vi.hoisted(() => ({
   canAssignTasks: vi.fn(),
 }));
 
+vi.mock("@/hooks/queries/task/use-cached-project", () => ({
+  useCachedProject: () => mocks.project,
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -81,14 +84,14 @@ beforeEach(() => {
     configurable: true,
     value: { writeText: mocks.writeText },
   });
-  useProjectStore.getState().setProject({
+  mocks.project = {
     id: "project-1",
     slug: "KAN",
     workspaceId: "workspace-1",
     columns: [{ id: "todo", tasks: [task("a", 1), task("b", 2)] }],
     plannedTasks: [task("c", 3)],
     archivedTasks: [],
-  } as unknown as ProjectWithTasks);
+  } as unknown as ProjectWithTasks;
   render(
     <ShortcutTestWrapper>
       <Harness />
@@ -150,6 +153,39 @@ describe("useTaskActionShortcuts", () => {
       userId: "user-1",
     });
     expect(selection().selectedTaskIds.size).toBe(0);
+  });
+
+  it.each([
+    { key: "i", code: "KeyI" },
+    { key: "D", code: "KeyD", ctrlKey: true, shiftKey: true },
+  ])(
+    "keeps later selections when $code finishes after a change",
+    async (key) => {
+      act(() => selection().selectTasks(["a", "b"]));
+      press(key);
+      act(() => selection().selectTask("c"));
+      await act(async () => {});
+
+      expect(mocks.message).toHaveBeenCalledOnce();
+      expect(selection().selectedTaskIds).toEqual(new Set(["c"]));
+    },
+  );
+
+  it("preserves tasks selected again during a keyboard assignment", async () => {
+    act(() => selection().selectTasks(["a", "b"]));
+    press({ key: "i", code: "KeyI" });
+    act(() => {
+      selection().clearSelection();
+      selection().selectTask("a");
+    });
+    await act(async () => {});
+
+    expect(mocks.bulkAssign).toHaveBeenCalledWith({
+      taskIds: ["a", "b"],
+      userId: "user-1",
+    });
+    expect(selection().selectedTaskIds).toEqual(new Set(["a"]));
+    expect(selection().selectionAnchorId).toBe("a");
   });
 
   it("removes the due date of the focused task without selecting it", async () => {
