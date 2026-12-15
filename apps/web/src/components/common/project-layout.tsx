@@ -105,6 +105,7 @@ export default function ProjectLayout({
     workspaceId,
     projectId,
     currentRoute: resolvedRoute,
+    tasksView,
   });
   useProjectViewShortcuts(goToView, currentView, tasksView, showViews);
   usePluginViewShortcuts(

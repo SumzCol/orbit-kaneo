@@ -102,6 +102,8 @@ const PLUGIN_PATH =
 const BOARD_PATH = "/dashboard/workspace/$workspaceId/project/$projectId/board";
 const BACKLOG_PATH =
   "/dashboard/workspace/$workspaceId/project/$projectId/backlog";
+const ANALYTICS_PATH =
+  "/dashboard/workspace/$workspaceId/project/$projectId/analytics";
 
 const timeline: ProjectPluginView = {
   pluginId: "gantt",
@@ -258,6 +260,71 @@ describe("ProjectLayout access states", () => {
       expect(router.navigate.mock.lastCall?.[0].search?.layout).toBe(layout);
     },
   );
+
+  // Orbit: analytics is a scope beside the backlog. Passing through it must
+  // not lose the layout to come back to, or the Tasks link falls back to the
+  // saved one -- here a plugin layout the user was not on.
+  it("returns to the board through Backlog, Analytics and Backlog again", () => {
+    project.current = { data: { name: "Alpha" }, error: null };
+    plugin.views = [timeline];
+    useUserPreferencesStore.setState({ taskLayout: "plugin:gantt:timeline" });
+    const projectView = (
+      activeView: ProjectRoute,
+      tasksReturnTo?: TaskLayout,
+    ) => (
+      <ProjectLayout
+        projectId="project-1"
+        workspaceId="workspace-1"
+        activeView={activeView}
+        tasksReturnTo={tasksReturnTo}
+      >
+        <p>Project content</p>
+      </ProjectLayout>
+    );
+    const { rerender } = render(projectView("board"));
+    const follow = (name: string, to: string, view: ProjectRoute) => {
+      const link = screen.getByRole("link", { name });
+      expect(link).toHaveAttribute("href", `${to}?returnTo=board`);
+      fireEvent.click(link);
+      const location = router.navigate.mock.lastCall?.[0];
+      expect(location?.to).toBe(to);
+      expect(location?.search?.returnTo).toBe("board");
+      rerender(projectView(view, location?.search?.returnTo));
+    };
+
+    follow("tasks:view.backlog", BACKLOG_PATH, "backlog");
+    follow("analytics:title", ANALYTICS_PATH, "analytics");
+    follow("tasks:view.backlog", BACKLOG_PATH, "backlog");
+
+    const tasks = screen.getByRole("link", { name: "tasks:title" });
+    expect(tasks).toHaveAttribute("href", `${BOARD_PATH}?layout=board`);
+    fireEvent.click(tasks);
+    expect(router.navigate.mock.lastCall?.[0].to).toBe(BOARD_PATH);
+    expect(router.navigate.mock.lastCall?.[0].search?.layout).toBe("board");
+  });
+
+  it("returns to the board from Analytics", () => {
+    project.current = { data: { name: "Alpha" }, error: null };
+    plugin.views = [timeline];
+    useUserPreferencesStore.setState({ taskLayout: "plugin:gantt:timeline" });
+    render(
+      <ProjectLayout
+        projectId="project-1"
+        workspaceId="workspace-1"
+        activeView="analytics"
+        tasksReturnTo="board"
+      >
+        <p>Project content</p>
+      </ProjectLayout>,
+    );
+
+    const tasks = screen.getByRole("link", { name: "tasks:title" });
+    expect(tasks.getAttribute("aria-current")).toBeNull();
+    expect(tasks).toHaveAttribute("href", `${BOARD_PATH}?layout=board`);
+    fireEvent.click(tasks);
+    expect(router.navigate.mock.lastCall?.[0].to).toBe(BOARD_PATH);
+    expect(router.navigate.mock.lastCall?.[0].search?.layout).toBe("board");
+  });
 
   it("sends the tasks tab to a remembered plugin layout while it is available", () => {
     project.current = { data: { name: "Alpha" }, error: null };
