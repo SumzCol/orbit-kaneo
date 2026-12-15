@@ -47,6 +47,7 @@ describe("buildSettingsNav", () => {
       "/dashboard/settings/workspace/general",
       "/dashboard/settings/workspace/roles",
       "/dashboard/settings/workspace/labels",
+      "/dashboard/settings/workspace/plugins",
       "/dashboard/settings/workspace/import",
       "/dashboard/settings/workspace/billing",
     ]);
@@ -79,12 +80,18 @@ describe("buildSettingsNav", () => {
     ).toEqual(["/dashboard/settings/admin/audit-log"]);
   });
 
-  it("shows webhooks alongside instance settings", () => {
+  it("also requires audit access to show webhooks", () => {
     expect(
       build({ adminPermissions: ["instance:settings"] }).admin?.links.map(
         (link) => link.to,
       ),
+    ).toEqual(["/dashboard/settings/admin/settings"]);
+    expect(
+      build({
+        adminPermissions: ["instance:settings", "audit:read"],
+      }).admin?.links.map((link) => link.to),
     ).toEqual([
+      "/dashboard/settings/admin/audit-log",
       "/dashboard/settings/admin/settings",
       "/dashboard/settings/admin/webhooks",
     ]);

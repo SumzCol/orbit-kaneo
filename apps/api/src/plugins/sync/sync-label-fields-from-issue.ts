@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import db from "../../database";
 import { externalLinkTable, taskTable } from "../../database/schema";
+import { getProjectWorkspaceId } from "../../utils/assert-assignable-user";
 import { publishEvent } from "../../events";
 import { linkedTaskScope } from "../github/services/integration-task-scope";
 import { updateExternalLink } from "../github/services/link-manager";
@@ -103,10 +104,15 @@ async function applyLabelFields(
       }
 
       if (status) {
+        const workspaceId = await getProjectWorkspaceId(
+          integration.projectId,
+          tx,
+        );
         const result = await updateTaskStatus(link.taskId, status, tx);
         if (result.applied && result.before.status !== result.after.status)
           afterCommit(() =>
             publishEvent("task.status_changed", {
+              workspaceId,
               taskId: result.after.id,
               projectId: result.after.projectId,
               userId: null,
@@ -123,10 +129,10 @@ async function applyLabelFields(
 }
 
 /** Reads the issue under the field-label lease; "defer" leaves it to replay. */
-async function readAndApply(
+export async function readAndApplyLabelFields(
   integration: Integration,
   link: Link,
-  added: string | null | undefined,
+  added?: string | null,
 ): Promise<"done" | "defer"> {
   try {
     return await withSyncLease(
@@ -201,7 +207,7 @@ export async function syncLabelFieldsFromIssue(
   if (remaining <= 0) return defer(integration, link, added);
   let timedOut = false;
   let timer: NodeJS.Timeout | undefined;
-  const work = readAndApply(integration, link, added);
+  const work = readAndApplyLabelFields(integration, link, added);
   // A read that outlives the budget finishes in the background.
   work.catch(() => {
     if (timedOut)

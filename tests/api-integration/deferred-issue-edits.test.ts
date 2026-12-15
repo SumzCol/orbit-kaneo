@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { publishEvent } from "../../apps/api/src/events";
@@ -78,7 +78,23 @@ beforeEach(async () => {
 });
 async function seed(type = "github") {
   const { workspace } = await createWorkspaceMember();
-  const { project } = await createProjectFixture({ workspaceId: workspace.id });
+  const { project, columns } = await createProjectFixture({
+    workspaceId: workspace.id,
+  });
+  await db.insert(schema.workflowRuleTable).values([
+    {
+      projectId: project.id,
+      integrationType: type,
+      eventType: "issue_closed",
+      columnId: columns.done.id,
+    },
+    {
+      projectId: project.id,
+      integrationType: type,
+      eventType: "issue_reopened",
+      columnId: columns.todo.id,
+    },
+  ]);
   const [task] = await db
     .insert(schema.taskTable)
     .values({
@@ -2029,7 +2045,7 @@ it("skips provider reads and writes while another replica holds the worker lease
   const { link, integration } = await seed();
   await deferTaskSync(link, integration, ["title"]);
   await db.execute(sql`INSERT INTO job_lease (name, owner, expires_at)
-    VALUES ('deferred-issue-edits', 'other-replica', now() + interval '10 minutes')`);
+    VALUES ('deferred-issue-edits', 'other-replica', timezone('UTC', now()) + interval '10 minutes')`);
   expect(await replayDeferredIssueEdits()).toEqual({});
   expect(m.read).not.toHaveBeenCalled();
   expect(m.write).not.toHaveBeenCalled();
@@ -2051,7 +2067,7 @@ it("recovers a crashed replica lease and releases it after processing", async ()
   });
   await deferTaskSync(link, integration, ["title"]);
   await db.execute(sql`INSERT INTO job_lease (name, owner, expires_at)
-    VALUES ('deferred-issue-edits', 'crashed-replica', now() - interval '1 minute')`);
+    VALUES ('deferred-issue-edits', 'crashed-replica', timezone('UTC', now()) - interval '1 minute')`);
   await replayDeferredIssueEdits();
   expect(m.read).toHaveBeenCalledTimes(1);
   expect(m.write).toHaveBeenCalledTimes(1);
@@ -2355,12 +2371,16 @@ it.each(["github", "gitea"])(
         isFinal: true,
       })
       .returning();
-    await db.insert(schema.workflowRuleTable).values({
-      projectId: task.projectId,
-      integrationType: provider,
-      eventType: "issue_closed",
-      columnId: finalColumn.id,
-    });
+    await db
+      .update(schema.workflowRuleTable)
+      .set({ columnId: finalColumn.id })
+      .where(
+        and(
+          eq(schema.workflowRuleTable.projectId, task.projectId),
+          eq(schema.workflowRuleTable.integrationType, provider),
+          eq(schema.workflowRuleTable.eventType, "issue_closed"),
+        ),
+      );
     await db
       .update(schema.taskTable)
       .set({ status: "released", columnId: finalColumn.id })

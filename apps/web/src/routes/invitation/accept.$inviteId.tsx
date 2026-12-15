@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import {
   createFileRoute,
   Link,
@@ -20,7 +19,10 @@ import { useGetInvitationDetails } from "@/hooks/queries/invitation/use-get-invi
 import { authClient } from "@/lib/auth-client";
 import { formatDateMedium } from "@/lib/format";
 import { toast } from "@/lib/toast";
-import useProjectStore from "@/store/project";
+import queryClient from "@/query-client";
+
+const invitationButtonClassName =
+  "h-auto min-h-10 max-w-full min-w-fit flex-1 wrap-anywhere whitespace-normal text-center sm:h-auto sm:min-h-9";
 
 export const Route = createFileRoute("/invitation/accept/$inviteId")({
   component: AcceptInvitation,
@@ -30,8 +32,6 @@ function AcceptInvitation() {
   const { t } = useTranslation();
   const { inviteId } = useParams({ from: "/invitation/accept/$inviteId" });
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { setProject } = useProjectStore();
   const [isAccepting, setIsAccepting] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
   const { session, isLoading: isSessionLoading } = useSettledSession();
@@ -175,6 +175,11 @@ function AcceptInvitation() {
         setIsAccepting(false);
         return;
       }
+      // The sidebar is unmounted on this route and won't refetch on mount.
+      void queryClient.invalidateQueries({
+        queryKey: ["invitations", "pending", session.user.email],
+        refetchType: "all",
+      });
       const workspaceId = data?.invitation.organizationId ?? "";
       await authClient.organization.setActive({ organizationId: workspaceId });
       toast.success(t("auth:invitation.toast.acceptSuccess"), {
@@ -205,7 +210,6 @@ function AcceptInvitation() {
       // The next account signs in without a reload, so the previous one's
       // cached data must not outlive the switch.
       queryClient.clear();
-      setProject(undefined);
       goToAuth("/auth/sign-in");
     } catch {
       setIsSwitching(false);
@@ -240,21 +244,32 @@ function AcceptInvitation() {
               </AlertDescription>
             </Alert>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="lg"
+              className={invitationButtonClassName}
               disabled={isAccepting || isSwitching}
               render={<Link to="/dashboard" />}
             >
               {t("auth:invitation.notNow")}
             </Button>
             {isRecipient ? (
-              <Button size="lg" loading={isAccepting} onClick={accept}>
+              <Button
+                size="lg"
+                className={invitationButtonClassName}
+                loading={isAccepting}
+                onClick={accept}
+              >
                 {t("auth:invitation.join")}
               </Button>
             ) : (
-              <Button size="lg" loading={isSwitching} onClick={switchAccount}>
+              <Button
+                size="lg"
+                className={invitationButtonClassName}
+                loading={isSwitching}
+                onClick={switchAccount}
+              >
                 {t("auth:invitation.switchAccount")}
               </Button>
             )}

@@ -42,8 +42,8 @@ function createWrapper() {
 const useLocation = vi.fn();
 const deleteTask = vi.fn(async () => {});
 const updateTask = vi.fn(async (input: Record<string, unknown>) => input);
-const setProject = vi.fn();
 let workspaceId = "workspace-1";
+let canUpdateTasks = true;
 let projects: { id: string; name: string; slug: string }[] | undefined;
 let columnsError = false;
 let columnsFetching = false;
@@ -51,9 +51,9 @@ const refetchColumns = vi.fn();
 let projectColumns:
   | { id: string; slug: string; name: string; isFinal: boolean }[]
   | undefined;
-let storedProject: { id: string; columns: unknown[] } | null = null;
 let uploadAsset: ((file: File) => Promise<unknown>) | undefined;
 const stageUpload = vi.fn();
+const renderDescription = vi.fn();
 let customFieldDefs: unknown[] | undefined;
 let projectMembers:
   | { id: string; name: string; image: string | null }[]
@@ -64,11 +64,11 @@ vi.mock("@/lib/upload-draft-asset", () => ({
 
 beforeEach(() => {
   workspaceId = "workspace-1";
+  canUpdateTasks = true;
   projects = [
     { id: "project-1", name: "Alpha", slug: "alp" },
     { id: "project-2", name: "Beta", slug: "bet" },
   ];
-  storedProject = null;
   customFieldDefs = undefined;
   projectMembers = undefined;
   columnsError = false;
@@ -115,6 +115,7 @@ vi.mock("@/components/task/task-description-editor", () => ({
     onChange: (value: string) => void;
   }) => {
     uploadAsset = props.uploadAsset;
+    renderDescription();
     return (
       <textarea
         data-testid="description-editor"
@@ -163,6 +164,7 @@ vi.mock("@/hooks/queries/workspace-users/use-get-project-members", () => ({
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({
     canCreateTasks: () => true,
+    canUpdateTasks: () => canUpdateTasks,
     canCreateLabels: () => true,
   }),
 }));
@@ -185,10 +187,6 @@ vi.mock(
 
 vi.mock("@/hooks/queries/project/use-get-projects", () => ({
   default: () => ({ data: projects }),
-}));
-
-vi.mock("@/store/project", () => ({
-  default: () => ({ project: storedProject, setProject }),
 }));
 
 vi.mock("@/lib/toast", () => ({
@@ -215,6 +213,22 @@ vi.mock("react-i18next", () => ({
 }));
 
 describe("CreateTaskModal", () => {
+  it("allows creating a task without offering labels when task updates are denied", async () => {
+    canUpdateTasks = false;
+    render(<CreateTaskModal open onClose={vi.fn()} />, {
+      wrapper: createWrapper(),
+    });
+    expect(
+      screen.getByRole("button", {
+        name: "common:modals.createTask.labels",
+      }),
+    ).toBeDisabled();
+    await chooseBeta();
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+  });
+
   it("stops offering recurrence when the target changes to a final column", async () => {
     projectColumns = [
       { id: "todo", slug: "to-do", name: "To Do", isFinal: false },
@@ -259,6 +273,92 @@ describe("CreateTaskModal", () => {
       expect(createTask).toHaveBeenCalledWith(
         expect.objectContaining({ dueDate: undefined }),
       ),
+    );
+  });
+
+  it.each([
+    { isComposing: true, keyCode: 13 },
+    { isComposing: false, keyCode: 229 },
+  ])(
+    "lets the IME confirm a title before Enter submits it (%o)",
+    async (ime) => {
+      render(<CreateTaskModal open projectId="project-1" onClose={vi.fn()} />, {
+        wrapper: createWrapper(),
+      });
+      const title = screen.getByPlaceholderText(
+        "common:modals.createTask.taskTitlePlaceholder",
+      );
+      enterTitle("漢字");
+
+      expect(fireEvent.keyDown(title, { key: "Enter", ...ime })).toBe(true);
+      expect(
+        fireEvent.keyDown(screen.getByTestId("description-editor"), {
+          key: "Enter",
+          ctrlKey: true,
+          ...ime,
+        }),
+      ).toBe(true);
+      expect(refetchColumns).not.toHaveBeenCalled();
+      expect(createTask).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(title, { key: "Enter", keyCode: 13 });
+      await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "漢字" }),
+      );
+    },
+  );
+
+  it("submits the latest draft without rerendering on each keystroke", async () => {
+    document.body.appendChild(document.createElement("form"));
+    render(<CreateTaskModal open projectId="project-1" onClose={vi.fn()} />, {
+      wrapper: createWrapper(),
+    });
+    enterTitle();
+    const input = screen.getByTestId("description-editor");
+    fireEvent.change(input, { target: { value: "выдача" } });
+    renderDescription.mockClear();
+    for (const value of ["выдач", "выда", "выд", "выдача выдача"]) {
+      fireEvent.change(input, { target: { value } });
+    }
+    expect(renderDescription).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    expect(createTask).toHaveBeenCalledWith(
+      expect.objectContaining({ description: "выдача выдача" }),
+    );
+  });
+
+  it("confirms discarding a description even without a title", async () => {
+    const onClose = vi.fn();
+    render(<CreateTaskModal open projectId="project-1" onClose={onClose} />, {
+      wrapper: createWrapper(),
+    });
+    fireEvent.change(screen.getByTestId("description-editor"), {
+      target: { value: "Draft" },
+    });
+    fireEvent.click(screen.getByText("common:actions.cancel"));
+    await screen.findByText("common:modals.createTask.discardTitle");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("resets the description between consecutive tasks", async () => {
+    render(<CreateTaskModal open projectId="project-1" onClose={vi.fn()} />, {
+      wrapper: createWrapper(),
+    });
+    fireEvent.click(screen.getByText("common:modals.createTask.createMore"));
+    enterTitle("First");
+    fireEvent.change(screen.getByTestId("description-editor"), {
+      target: { value: "First description" },
+    });
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    expect(screen.getByTestId("description-editor")).toHaveValue("");
+    enterTitle("Second");
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: "Second", description: "" }),
     );
   });
 
@@ -657,7 +757,6 @@ function submit() {
 
 describe("CreateTaskModal context isolation", () => {
   it("never falls back to the last globally visited project", () => {
-    storedProject = { id: "foreign-project", columns: [] };
     render(<CreateTaskModal open onClose={vi.fn()} />, {
       wrapper: createWrapper(),
     });
@@ -676,6 +775,9 @@ describe("CreateTaskModal context isolation", () => {
     });
     await chooseBeta();
     enterTitle();
+    fireEvent.change(screen.getByTestId("description-editor"), {
+      target: { value: "Only in the previous session" },
+    });
     view.rerender(<CreateTaskModal {...props} open={false} />);
     view.rerender(<CreateTaskModal {...props} />);
     expect(
@@ -686,6 +788,12 @@ describe("CreateTaskModal context isolation", () => {
     enterTitle("New task");
     submit();
     expect(createTask).not.toHaveBeenCalled();
+    await chooseBeta();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    expect(createTask).toHaveBeenCalledWith(
+      expect.objectContaining({ description: "" }),
+    );
   });
 
   it("clears workspace A's selection when workspace B becomes active", async () => {
@@ -795,6 +903,40 @@ describe("CreateTaskModal context isolation", () => {
     await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
   });
 
+  it("uses the current draft and attachment selection on retry", async () => {
+    stageUpload.mockResolvedValueOnce({ id: "image-1" });
+    createTask.mockRejectedValueOnce(new Error("offline"));
+    render(<CreateTaskModal open projectId="project-1" onClose={vi.fn()} />, {
+      wrapper: createWrapper(),
+    });
+    enterTitle();
+    await act(async () => {
+      await uploadAsset!(new File(["image"], "image.png"));
+    });
+    const input = screen.getByTestId("description-editor");
+    const original = "Draft ![image](/asset/image-1)";
+    fireEvent.change(input, { target: { value: original } });
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    expect(input).toHaveValue(original);
+    expect(createTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: original,
+        draftAssetIds: ["image-1"],
+      }),
+    );
+
+    fireEvent.change(input, { target: { value: "Updated without the image" } });
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        description: "Updated without the image",
+        draftAssetIds: [],
+      }),
+    );
+  });
+
   it("closing after an upload creates no published task or deletion side effect", async () => {
     stageUpload.mockResolvedValue({ id: "staged-1" });
     const view = render(<CreateTaskModal open onClose={vi.fn()} />, {
@@ -807,7 +949,6 @@ describe("CreateTaskModal context isolation", () => {
     view.rerender(<CreateTaskModal open={false} onClose={vi.fn()} />);
     expect(createTask).not.toHaveBeenCalled();
     expect(deleteTask).not.toHaveBeenCalled();
-    expect(setProject).not.toHaveBeenCalled();
   });
 });
 

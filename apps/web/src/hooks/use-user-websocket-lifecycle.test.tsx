@@ -112,6 +112,73 @@ describe("user WebSocket lifecycle", () => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
+  it("refreshes only the changed workspace's label choices", () => {
+    renderHook(useUserWebSocket);
+    act(() =>
+      TestSocket.instances[0].onmessage?.({
+        data: JSON.stringify({
+          type: "WORKSPACE_LABELS_UPDATED",
+          workspaceId: "workspace",
+        }),
+      }),
+    );
+    expect(client.invalidateQueries).toHaveBeenCalledExactlyOnceWith({
+      queryKey: ["labels", "workspace"],
+    });
+  });
+
+  it.each([
+    { kind: "catalog", queryKey: ["labels", "workspace"] },
+    {
+      kind: "calendar",
+      queryKey: ["labels", "workspace", "calendar", "project"],
+    },
+  ])("restarts a pending initial $kind label request", async ({ queryKey }) => {
+    const { QueryClient, QueryObserver } = await vi.importActual<
+      typeof import("@tanstack/react-query")
+    >("@tanstack/react-query");
+    const cache = new QueryClient();
+    const untouched = ["labels", "other", "calendar", "project"];
+    cache.setQueryData(untouched, ["unchanged"]);
+    const cached = ["labels", "workspace", "calendar", "second"];
+    cache.setQueryData(cached, ["previous"]);
+    const queryFn = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValue(["latest"]);
+    const observer = new QueryObserver(cache, { queryKey, queryFn });
+    const unsubscribe = observer.subscribe(() => {});
+    try {
+      expect(queryFn).toHaveBeenCalledOnce();
+      client.resetQueries.mockImplementationOnce(
+        cache.resetQueries.bind(cache),
+      );
+      client.invalidateQueries.mockImplementationOnce(
+        cache.invalidateQueries.bind(cache),
+      );
+      renderHook(useUserWebSocket);
+      act(() =>
+        TestSocket.instances[0].onmessage?.({
+          data: JSON.stringify({
+            type: "WORKSPACE_LABELS_UPDATED",
+            workspaceId: "workspace",
+          }),
+        }),
+      );
+      await client.invalidateQueries.mock.results.at(-1)?.value;
+      expect(queryFn).toHaveBeenCalledTimes(2);
+      expect(cache.getQueryState(cached)?.isInvalidated).toBe(true);
+      expect(cache.getQueryData(cached)).toEqual(["previous"]);
+      expect(cache.getQueryState(untouched)?.isInvalidated).toBe(false);
+      expect(observer.getCurrentResult().data).toEqual(["latest"]);
+    } finally {
+      unsubscribe();
+      cache.clear();
+      client.resetQueries.mockReset();
+      client.invalidateQueries.mockReset();
+    }
+  });
+
   it("keeps an archived board open to show its archived state and refreshes on restore", () => {
     renderHook(useUserWebSocket);
     act(() =>
@@ -172,6 +239,39 @@ describe("user WebSocket lifecycle", () => {
     expect(client.cancelQueries).toHaveBeenCalledOnce();
     expect(client.removeQueries).toHaveBeenCalledOnce();
     expect(navigate).toHaveBeenCalledWith({ to: "/dashboard" });
+  });
+
+  it("refetches a workspace's plugins when another member changes them", () => {
+    renderHook(useUserWebSocket);
+    act(() =>
+      TestSocket.instances[0].onmessage?.({
+        data: JSON.stringify({
+          type: "WORKSPACE_PLUGIN_UPDATED",
+          workspaceId: "workspace",
+          pluginId: "progress",
+          enabled: false,
+        }),
+      }),
+    );
+    expect(client.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ["plugins", "workspace"],
+    });
+  });
+
+  it("refetches plugins after reconnecting, since updates sent while offline are lost", () => {
+    renderHook(useUserWebSocket);
+    const first = TestSocket.instances[0];
+    act(() => first.open());
+    expect(client.invalidateQueries).not.toHaveBeenCalled();
+    act(() => {
+      first.onclose?.();
+      vi.runOnlyPendingTimers();
+    });
+    const second = TestSocket.instances[1];
+    act(() => second.open());
+    expect(client.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ["plugins"],
+    });
   });
 
   it("ignores events from an old account without stopping the new account's keepalive", () => {

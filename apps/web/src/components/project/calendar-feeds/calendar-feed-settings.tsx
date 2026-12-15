@@ -13,7 +13,7 @@ import { SettingsPage } from "@/components/settings/settings-page";
 import { SettingsRowsSkeleton } from "@/components/settings/settings-rows-skeleton";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
-import useGetLabelsByWorkspace from "@/hooks/queries/label/use-get-labels-by-workspace";
+import { useCalendarLabels } from "./use-calendar-labels";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { authClient } from "@/lib/auth-client";
 
@@ -23,7 +23,9 @@ export function CalendarFeedSettings({ projectId }: { projectId: string }) {
     useWorkspacePermission();
   const canShare = canShareProjects();
   const workspaceId = workspace?.id ?? "";
-  const labelsQuery = useGetLabelsByWorkspace(workspaceId);
+  // Orbit: not gated on sharing permission. An owner who lost it still sees
+  // their own feeds, and each row names its labels.
+  const labelsQuery = useCalendarLabels(projectId, workspaceId);
   const { data: session } = authClient.useSession();
   const feedsQuery = useCalendarFeeds(projectId, session?.user?.id);
   const [createOpen, setCreateOpen] = useState(false);

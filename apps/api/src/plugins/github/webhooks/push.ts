@@ -13,6 +13,7 @@ import {
 } from "../services/task-service";
 import { extractTaskNumberFromBranch } from "../utils/branch-matcher";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { type GitHubWebhookSender, githubActor } from "../utils/webhook-actor";
 
 type PushPayload = {
   after?: string;
@@ -23,6 +24,7 @@ type PushPayload = {
     author?: { name: string };
     timestamp: string;
   };
+  sender?: GitHubWebhookSender;
   installation?: { id: number };
   repository: {
     id: number;
@@ -148,17 +150,17 @@ export async function handlePush(payload: PushPayload) {
         const targetStatus = await resolveTargetStatus(
           integration.projectId,
           "branch_push",
-          config.statusTransitions?.onBranchPush || "in-progress",
+          null,
           database,
         );
         console.log(
-          `[Push] Target status: ${targetStatus}, current: ${task.status}`,
+          `[Push] Target status: ${targetStatus ?? "none"}, current: ${task.status}`,
         );
 
         const canMove =
           branchLink.created || !(await isTaskInFinalState(task, database));
 
-        if (task.status !== targetStatus && canMove) {
+        if (targetStatus && task.status !== targetStatus && canMove) {
           console.log(
             `[Push] Updating task ${task.id} status from ${task.status} to ${targetStatus}`,
           );
@@ -166,6 +168,7 @@ export async function handlePush(payload: PushPayload) {
             task.id,
             targetStatus,
             database,
+            githubActor(payload.sender),
           );
           if (
             statusResult.applied &&
@@ -173,6 +176,7 @@ export async function handlePush(payload: PushPayload) {
           ) {
             afterCommit(() =>
               publishEvent("task.status_changed", {
+                workspaceId: integration.project?.workspaceId,
                 taskId: statusResult.after.id,
                 projectId: statusResult.after.projectId,
                 userId: null,

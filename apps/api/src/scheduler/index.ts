@@ -1,5 +1,8 @@
 import { retryStorageCleanup } from "../storage/cleanup-queue";
+import { trackEventWork } from "../events/pending";
 import { cleanupDraftUploads } from "./draft-upload-cleanup";
+import { replayGithubMoves } from "../plugins/github/services/replay-github-moves";
+import { replayDeferredIssueOpens } from "../plugins/sync/replay-deferred-issue-opens";
 import { replayDeferredIssueEdits } from "../plugins/github/services/deferred-issue-edits";
 import { replayDeferredLabelFields } from "../plugins/sync/replay-deferred-label-fields";
 import * as Sentry from "@sentry/node";
@@ -8,6 +11,7 @@ import { checkDueDateReminders } from "./due-date-reminders";
 import { checkProjectWebhookReminders } from "./project-webhook-reminders";
 import { reconcileWorkspaceSeats } from "./seat-reconciliation";
 import { checkTrialReminders } from "./trial-reminders";
+import { reconcileTangledRepositories } from "./tangled-branch-reconciliation";
 
 const jobs: Cron[] = [];
 
@@ -27,7 +31,7 @@ function withCheckIn<T>(name: string, fn: () => Promise<T>) {
       status: "in_progress",
     });
     try {
-      const result = await fn();
+      const result = await trackEventWork(fn());
       const degraded = Boolean(
         (result as JobOutcome | null | undefined)?.degraded,
       );
@@ -49,6 +53,30 @@ function withCheckIn<T>(name: string, fn: () => Promise<T>) {
 }
 
 export function initializeScheduler(): void {
+  jobs.push(
+    new Cron(
+      "* * * * *",
+      { protect: true },
+      withCheckIn("deferred-issue-opens", replayDeferredIssueOpens),
+    ),
+  );
+  jobs.push(
+    new Cron(
+      "* * * * *",
+      { protect: true },
+      withCheckIn("github-move-recovery", replayGithubMoves),
+    ),
+  );
+  jobs.push(
+    new Cron(
+      "* * * * *",
+      { protect: true },
+      withCheckIn(
+        "tangled-branch-reconciliation",
+        reconcileTangledRepositories,
+      ),
+    ),
+  );
   jobs.push(
     new Cron(
       "* * * * *",

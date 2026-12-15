@@ -8,6 +8,7 @@ import {
   updateTaskStatus,
 } from "../services/task-service";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { type GitHubWebhookSender, githubActor } from "../utils/webhook-actor";
 
 type PROpenedPayload = {
   action: string;
@@ -24,6 +25,7 @@ type PROpenedPayload = {
     };
     user: { login: string } | null;
   };
+  sender?: GitHubWebhookSender;
   installation?: { id: number };
   repository: {
     id: number;
@@ -119,15 +121,16 @@ export async function handlePullRequestOpened(payload: PROpenedPayload) {
       const targetStatus = await resolveTargetStatus(
         integration.projectId,
         "pr_opened",
-        config.statusTransitions?.onPROpen || "in-review",
+        null,
         database,
       );
 
-      if (currentTask.status !== targetStatus) {
+      if (targetStatus && currentTask.status !== targetStatus) {
         const statusResult = await updateTaskStatus(
           task.id,
           targetStatus,
           database,
+          githubActor(payload.sender),
         );
         if (
           statusResult.applied &&
@@ -135,6 +138,7 @@ export async function handlePullRequestOpened(payload: PROpenedPayload) {
         ) {
           afterCommit(() =>
             publishEvent("task.status_changed", {
+              workspaceId: integration.project?.workspaceId,
               taskId: statusResult.after.id,
               projectId: statusResult.after.projectId,
               userId: null,
