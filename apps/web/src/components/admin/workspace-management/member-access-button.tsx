@@ -19,7 +19,7 @@ export function MemberAccessButton({
 
   if (isOwner) {
     return (
-      <span className="text-[13px] text-muted-foreground">
+      <span className="block truncate text-[13px] text-muted-foreground">
         {t("team:projectAccess.allProjects")}
       </span>
     );
@@ -41,14 +41,14 @@ export function MemberAccessButton({
       type="button"
       variant="outline"
       size="sm"
-      className="sm:w-full"
+      className="max-w-full sm:w-full"
       aria-label={t("settings:adminWorkspaces.members.editAccess", {
         name,
         access: accessLabel,
       })}
       onClick={onEditAccess}
     >
-      {accessLabel}
+      <span className="min-w-0 truncate">{accessLabel}</span>
     </Button>
   );
 }
