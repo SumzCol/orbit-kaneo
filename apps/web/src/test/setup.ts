@@ -1,4 +1,12 @@
 import "@testing-library/jest-dom/vitest";
+import { cleanup } from "@testing-library/react";
+import { afterEach } from "vite-plus/test";
+
+// Testing Library only unmounts by itself when the runner's globals are on,
+// and they are off here. A tree left mounted keeps its timers, and one that
+// fires after its file's environment is gone fails the run with "window is
+// not defined" although every test passed.
+afterEach(cleanup);
 
 // Node can expose an incomplete global localStorage when it is launched with
 // --localstorage-file but no usable path. Because that property takes
