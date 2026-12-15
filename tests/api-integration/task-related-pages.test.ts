@@ -97,7 +97,8 @@ describe("bounded board related pages", () => {
         if (column.tasks.length) containing.add(column.pageKey);
       }
     }
-    expect(keys.size).toBe(241);
+    // Orbit has a fifth default column, so count from the defaults.
+    expect(keys.size).toBe(237 + DEFAULT_PROJECT_COLUMNS.length);
     expect(containing.size).toBe(1);
   });
 
