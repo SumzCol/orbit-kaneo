@@ -816,7 +816,7 @@ describe("a feed made with the current label picker, kept across a move", () => 
         workspaceId: source.workspace.id,
       })
       .returning();
-    const [linked, local, other] = await db
+    const [linked, local] = await db
       .insert(schema.taskTable)
       .values(
         ["Linked release", "Local hotfix", "Unlabelled"].map(
@@ -858,7 +858,14 @@ describe("a feed made with the current label picker, kept across a move", () => 
       expect(response.status).toBe(200);
       return response.text();
     };
-    return { source, project, definition, other, move, calendar };
+    const moveBack = () =>
+      moveProject(
+        project.id,
+        target.workspace.id,
+        source.workspace.id,
+        source.user.id,
+      );
+    return { source, project, definition, local, move, moveBack, calendar };
   }
 
   it("still lists tasks linked to a workspace label", async () => {
@@ -990,6 +997,112 @@ describe("a feed made with the current label picker, kept across a move", () => 
     const olderAfter = await calendar(older.token);
     expect(olderAfter).toContain("Linked release");
     expect(olderAfter).toContain("Unlinked release");
+  });
+
+  // Each of these feeds lists nothing before the move: its own way of
+  // carrying the label has no task. The other way does, and a move must not
+  // hand those tasks to it -- nor a move back, when a selector left as it was
+  // would match in its old workspace again.
+  it("keeps a workspace-label feed without linked tasks empty, there and back", async () => {
+    const { source, project, move, moveBack, calendar } = await setUpMove();
+    const [hotfix] = await db
+      .insert(schema.labelTable)
+      .values({
+        name: "Hotfix",
+        color: "red",
+        workspaceId: source.workspace.id,
+      })
+      .returning();
+    const feed = await createCalendarFeed(
+      project.id,
+      source.workspace.id,
+      [hotfix.id],
+      "UTC",
+      source.user.id,
+    );
+    expect(await calendar(feed.token)).not.toContain("Local hotfix");
+
+    await move();
+    expect(await calendar(feed.token)).not.toContain("Local hotfix");
+
+    await moveBack();
+    expect(await calendar(feed.token)).not.toContain("Local hotfix");
+  });
+
+  it("keeps a project-only feed without project-only tasks empty, there and back", async () => {
+    const { source, project, local, move, moveBack, calendar } =
+      await setUpMove();
+    const labels = await listCalendarLabels(project.id, source.workspace.id);
+    const projectOnly = labels.find((label) => label.scope === "project");
+    const feed = await createCalendarFeed(
+      project.id,
+      source.workspace.id,
+      [projectOnly?.id ?? ""],
+      "UTC",
+      source.user.id,
+    );
+    // The task's label becomes a workspace label, which this feed excludes.
+    const [hotfix] = await db
+      .insert(schema.labelTable)
+      .values({
+        name: "Hotfix",
+        color: "red",
+        workspaceId: source.workspace.id,
+      })
+      .returning();
+    await db
+      .update(schema.labelTable)
+      .set({ workspaceLabelId: hotfix.id })
+      .where(eq(schema.labelTable.taskId, local.id));
+    expect(await calendar(feed.token)).not.toContain("Local hotfix");
+
+    await move();
+    expect(await calendar(feed.token)).not.toContain("Local hotfix");
+
+    await moveBack();
+    expect(await calendar(feed.token)).not.toContain("Local hotfix");
+  });
+
+  it("does not widen a feed for a name in both scopes after a move back", async () => {
+    const { source, project, definition, move, moveBack, calendar } =
+      await setUpMove();
+    const [unlinked] = await db
+      .insert(schema.taskTable)
+      .values({
+        title: "Unlinked release",
+        projectId: project.id,
+        number: 4,
+        dueDate: new Date("2026-11-01T12:00:00Z"),
+      })
+      .returning();
+    await db.insert(schema.labelTable).values({
+      name: "Release",
+      color: "gray",
+      workspaceId: source.workspace.id,
+      taskId: unlinked.id,
+    });
+    const labels = await listCalendarLabels(project.id, source.workspace.id);
+    const projectOnly = labels.find(
+      (label) => label.scope === "project" && label.name === "Release",
+    );
+    const feedFor = (labelId: string) =>
+      createCalendarFeed(
+        project.id,
+        source.workspace.id,
+        [labelId],
+        "UTC",
+        source.user.id,
+      );
+    const workspaceFeed = await feedFor(definition.id);
+    const projectFeed = await feedFor(projectOnly?.id ?? "");
+
+    await move();
+    await moveBack();
+
+    expect(await calendar(workspaceFeed.token)).not.toContain(
+      "Unlinked release",
+    );
+    expect(await calendar(projectFeed.token)).not.toContain("Linked release");
   });
 });
 

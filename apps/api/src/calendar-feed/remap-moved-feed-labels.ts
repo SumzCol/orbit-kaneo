@@ -29,6 +29,11 @@ export function readMovedLabelScopes(
     .where(eq(taskTable.projectId, projectId));
 }
 
+// Stands in for a selector a move could not carry over. No label hashes to
+// it, so it matches nothing in any workspace, and it keeps the list from
+// becoming empty, which would mean every scheduled task.
+const NO_LABEL = `${projectPrefix}not-carried-over`;
+
 /**
  * Carries a moved project's feeds over to its new workspace.
  *
@@ -48,8 +53,13 @@ export function readMovedLabelScopes(
  * Re-scoping also erases the difference between a label linked to a workspace
  * definition and a project-only label of the same name: afterwards one
  * selector matches both. `scopes` is that difference as read before the
- * move. A feed that told the two apart is left unmapped for such a name, so
- * it matches nothing instead of tasks it used to exclude.
+ * move. A selector that stood for one of the two is not carried over when
+ * any task carries the name the other way, or it would start matching tasks
+ * the feed used to exclude.
+ *
+ * A selector that is not carried over is replaced, not kept: an old
+ * project-only selector would match again, and by then both ways, if the
+ * project ever moved back.
  */
 export async function remapMovedFeedLabels(
   database: Database,
@@ -66,13 +76,12 @@ export async function remapMovedFeedLabels(
   if (selectors.length === 0) return;
 
   const nameBySelector = new Map<string, string>();
-  const inBothScopes = new Set(
-    scopes
-      .filter(({ name, linked }) =>
-        scopes.some((other) => other.name === name && other.linked !== linked),
-      )
-      .map(({ name }) => name),
-  );
+  const namesIn = (linked: boolean) =>
+    new Set(
+      scopes.filter((scope) => scope.linked === linked).map(({ name }) => name),
+    );
+  const linkedNames = namesIn(true);
+  const projectOnlyNames = namesIn(false);
 
   // Workspace definitions, whether marked as such or stored bare by an older
   // feed -- one feed of each kind can name the same definition. The rows are
@@ -93,9 +102,9 @@ export async function remapMovedFeedLabels(
     for (const selector of definitionSelectors) {
       const id = calendarLabelId(selector);
       const name = nameById.get(id);
-      // A bare id has always matched by name, across both scopes, so only a
-      // marked selector can be widened.
-      if (name && (selector === id || !inBothScopes.has(name)))
+      // A bare id has always matched by name, however a task carries it. A
+      // marked one matched linked tasks only, even when it had none.
+      if (name && (selector === id || !projectOnlyNames.has(name)))
         nameBySelector.set(selector, name);
     }
   }
@@ -117,43 +126,41 @@ export async function remapMovedFeedLabels(
       .innerJoin(taskTable, eq(taskTable.id, labelTable.taskId))
       .where(eq(taskTable.projectId, projectId));
     for (const { name, selector } of local) {
-      if (projectSelectors.includes(selector) && !inBothScopes.has(name))
+      if (projectSelectors.includes(selector) && !linkedNames.has(name))
         nameBySelector.set(selector, name);
     }
   }
 
   const names = [...new Set(nameBySelector.values())];
-  if (names.length === 0) return;
   // Computed for every name, not only those some task carries today: a label
   // with no task yet must start matching once one is added, as it did before.
-  const moved = await database.execute<{ name: string; selector: string }>(
-    sql`select label.name, ${projectLabelSelector(
-      sql`${targetWorkspaceId}::text`,
-      projectId,
-      sql`label.name`,
-    )} as selector from (values ${sql.join(
-      names.map((name) => sql`(${name}::text)`),
-      sql`, `,
-    )}) as label(name)`,
-  );
+  const moved = names.length
+    ? await database.execute<{ name: string; selector: string }>(
+        sql`select label.name, ${projectLabelSelector(
+          sql`${targetWorkspaceId}::text`,
+          projectId,
+          sql`label.name`,
+        )} as selector from (values ${sql.join(
+          names.map((name) => sql`(${name}::text)`),
+          sql`, `,
+        )}) as label(name)`,
+      )
+    : { rows: [] };
   const selectorByName = new Map(
     moved.rows.map(({ name, selector }) => [name, selector]),
   );
 
   for (const feed of feeds) {
+    // No labels means every scheduled task, here as before the move.
+    if (feed.labelIds.length === 0) continue;
     const remapped = [
       ...new Set(
-        feed.labelIds.flatMap((selector) => {
+        feed.labelIds.map((selector) => {
           const name = nameBySelector.get(selector);
-          const target = name ? selectorByName.get(name) : undefined;
-          return target ? [target] : [];
+          return (name && selectorByName.get(name)) || NO_LABEL;
         }),
       ),
     ];
-    // An empty list means every scheduled task. A feed whose labels were all
-    // deleted keeps its old selectors instead, which match nothing here, so a
-    // move never widens it.
-    if (remapped.length === 0) continue;
     await database
       .update(calendarFeedTable)
       .set({ labelIds: remapped })
