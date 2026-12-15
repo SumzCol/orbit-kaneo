@@ -901,6 +901,96 @@ describe("a feed made with the current label picker, kept across a move", () => 
     expect(text).not.toContain("Linked release");
     expect(text).not.toContain("Unlabelled");
   });
+
+  // 2.52 stored a definition's bare id; the current picker marks it. Both
+  // can exist in one project, and each must be carried over.
+  it("keeps an older feed and a newer one for the same workspace label", async () => {
+    const { source, project, definition, move, calendar } = await setUpMove();
+    const current = await createCalendarFeed(
+      project.id,
+      source.workspace.id,
+      [definition.id],
+      "UTC",
+      source.user.id,
+    );
+    const [older] = await db
+      .insert(calendarFeedTable)
+      .values({
+        projectId: project.id,
+        userId: source.user.id,
+        labelIds: [definition.id],
+        timeZone: "UTC",
+        token: randomBytes(32).toString("hex"),
+      })
+      .returning();
+
+    await move();
+
+    expect(await calendar(current.token)).toContain("Linked release");
+    expect(await calendar(older.token)).toContain("Linked release");
+  });
+
+  // A move drops every link to a workspace label, so afterwards "Release"
+  // the workspace label and "Release" the project-only label are one and the
+  // same. A feed that told them apart must not start listing the other's.
+  it("does not widen a feed when its label name exists in both scopes", async () => {
+    const { source, project, definition, move, calendar } = await setUpMove();
+    const [unlinked] = await db
+      .insert(schema.taskTable)
+      .values({
+        title: "Unlinked release",
+        projectId: project.id,
+        number: 4,
+        dueDate: new Date("2026-11-01T12:00:00Z"),
+      })
+      .returning();
+    await db.insert(schema.labelTable).values({
+      name: "Release",
+      color: "gray",
+      workspaceId: source.workspace.id,
+      taskId: unlinked.id,
+    });
+    const labels = await listCalendarLabels(project.id, source.workspace.id);
+    const projectOnly = labels.find(
+      (label) => label.scope === "project" && label.name === "Release",
+    );
+    const feedFor = (labelId: string) =>
+      createCalendarFeed(
+        project.id,
+        source.workspace.id,
+        [labelId],
+        "UTC",
+        source.user.id,
+      );
+    const workspaceFeed = await feedFor(definition.id);
+    const projectFeed = await feedFor(projectOnly?.id ?? "");
+    const [older] = await db
+      .insert(calendarFeedTable)
+      .values({
+        projectId: project.id,
+        userId: source.user.id,
+        labelIds: [definition.id],
+        timeZone: "UTC",
+        token: randomBytes(32).toString("hex"),
+      })
+      .returning();
+    const before = await calendar(workspaceFeed.token);
+    expect(before).toContain("Linked release");
+    expect(before).not.toContain("Unlinked release");
+    expect(await calendar(projectFeed.token)).not.toContain("Linked release");
+    // An older feed has always matched the name in both scopes.
+    expect(await calendar(older.token)).toContain("Unlinked release");
+
+    await move();
+
+    expect(await calendar(workspaceFeed.token)).not.toContain(
+      "Unlinked release",
+    );
+    expect(await calendar(projectFeed.token)).not.toContain("Linked release");
+    const olderAfter = await calendar(older.token);
+    expect(olderAfter).toContain("Linked release");
+    expect(olderAfter).toContain("Unlinked release");
+  });
 });
 
 describe("a feed created while its project moves", () => {

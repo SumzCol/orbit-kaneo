@@ -2,7 +2,10 @@ import { and, eq, inArray, isNotNull, max, notInArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import createActivities from "../../activity/controllers/create-activities";
 import { deleteInaccessibleFeeds } from "../../calendar-feed/prune-calendar-feeds";
-import { remapMovedFeedLabels } from "../../calendar-feed/remap-moved-feed-labels";
+import {
+  readMovedLabelScopes,
+  remapMovedFeedLabels,
+} from "../../calendar-feed/remap-moved-feed-labels";
 import db from "../../database";
 import {
   assetTable,
@@ -256,6 +259,10 @@ async function moveProject(
       .set({ workspaceId: targetWorkspaceId })
       .where(eq(assetTable.projectId, id));
 
+    // Read first: the update below drops every link to a workspace label,
+    // and the feed remap needs to know which names had one.
+    const labelScopes = await readMovedLabelScopes(tx, id);
+
     // Subquery rather than a materialized id list: this one scales with the
     // project's total task count.
     await tx
@@ -287,7 +294,13 @@ async function moveProject(
     // longer reaches the project. Decided here, under the project lock, and
     // asked on the transaction, which sees the move.
     await deleteInaccessibleFeeds(tx, id);
-    await remapMovedFeedLabels(tx, id, sourceWorkspaceId, targetWorkspaceId);
+    await remapMovedFeedLabels(
+      tx,
+      id,
+      sourceWorkspaceId,
+      targetWorkspaceId,
+      labelScopes,
+    );
 
     return { movedProject, unassignedTasks: unassigned };
   });

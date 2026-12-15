@@ -1,7 +1,33 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type db from "../database";
 import { calendarFeedTable, labelTable, taskTable } from "../database/schema";
 import { calendarLabelId, projectLabelSelector, projectPrefix } from "./labels";
+
+type Database = Pick<
+  typeof db,
+  "select" | "selectDistinct" | "update" | "execute"
+>;
+
+export type MovedLabelScopes = { name: string; linked: boolean }[];
+
+/**
+ * How the project's tasks carry each label name: linked to a workspace
+ * definition, on their own, or both. Read before a move re-scopes the
+ * labels, which drops every link.
+ */
+export function readMovedLabelScopes(
+  database: Database,
+  projectId: string,
+): Promise<MovedLabelScopes> {
+  return database
+    .selectDistinct({
+      name: labelTable.name,
+      linked: isNotNull(labelTable.workspaceLabelId).mapWith(Boolean),
+    })
+    .from(labelTable)
+    .innerJoin(taskTable, eq(taskTable.id, labelTable.taskId))
+    .where(eq(taskTable.projectId, projectId));
+}
 
 /**
  * Carries a moved project's feeds over to its new workspace.
@@ -18,12 +44,19 @@ import { calendarLabelId, projectLabelSelector, projectPrefix } from "./labels";
  * the moved tasks now carry it. Run inside the move's transaction, after the
  * task labels are re-scoped and the feeds that lost their owner's access are
  * gone.
+ *
+ * Re-scoping also erases the difference between a label linked to a workspace
+ * definition and a project-only label of the same name: afterwards one
+ * selector matches both. `scopes` is that difference as read before the
+ * move. A feed that told the two apart is left unmapped for such a name, so
+ * it matches nothing instead of tasks it used to exclude.
  */
 export async function remapMovedFeedLabels(
-  database: Pick<typeof db, "select" | "selectDistinct" | "update" | "execute">,
+  database: Database,
   projectId: string,
   sourceWorkspaceId: string,
   targetWorkspaceId: string,
+  scopes: MovedLabelScopes,
 ) {
   const feeds = await database
     .select({ id: calendarFeedTable.id, labelIds: calendarFeedTable.labelIds })
@@ -33,22 +66,37 @@ export async function remapMovedFeedLabels(
   if (selectors.length === 0) return;
 
   const nameBySelector = new Map<string, string>();
+  const inBothScopes = new Set(
+    scopes
+      .filter(({ name, linked }) =>
+        scopes.some((other) => other.name === name && other.linked !== linked),
+      )
+      .map(({ name }) => name),
+  );
 
   // Workspace definitions, whether marked as such or stored bare by an older
-  // feed. The rows are still in the source workspace.
-  const definitionIds = new Map(
-    selectors
-      .filter((selector) => !selector.startsWith(projectPrefix))
-      .map((selector) => [calendarLabelId(selector), selector]),
+  // feed -- one feed of each kind can name the same definition. The rows are
+  // still in the source workspace.
+  const definitionSelectors = selectors.filter(
+    (selector) => !selector.startsWith(projectPrefix),
   );
-  if (definitionIds.size > 0) {
+  if (definitionSelectors.length > 0) {
     const definitions = await database
       .select({ id: labelTable.id, name: labelTable.name })
       .from(labelTable)
-      .where(inArray(labelTable.id, [...definitionIds.keys()]));
-    for (const { id, name } of definitions) {
-      const selector = definitionIds.get(id);
-      if (selector) nameBySelector.set(selector, name);
+      .where(
+        inArray(labelTable.id, [
+          ...new Set(definitionSelectors.map(calendarLabelId)),
+        ]),
+      );
+    const nameById = new Map(definitions.map(({ id, name }) => [id, name]));
+    for (const selector of definitionSelectors) {
+      const id = calendarLabelId(selector);
+      const name = nameById.get(id);
+      // A bare id has always matched by name, across both scopes, so only a
+      // marked selector can be widened.
+      if (name && (selector === id || !inBothScopes.has(name)))
+        nameBySelector.set(selector, name);
     }
   }
 
@@ -69,7 +117,7 @@ export async function remapMovedFeedLabels(
       .innerJoin(taskTable, eq(taskTable.id, labelTable.taskId))
       .where(eq(taskTable.projectId, projectId));
     for (const { name, selector } of local) {
-      if (projectSelectors.includes(selector))
+      if (projectSelectors.includes(selector) && !inBothScopes.has(name))
         nameBySelector.set(selector, name);
     }
   }
